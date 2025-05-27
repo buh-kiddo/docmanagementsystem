@@ -91,9 +91,9 @@ ob_start();
               <div class="row mb-1">
                 <div class="col-md-12">
                   <input type="text" class="form-control-plaintext mb-1" name="bill_to_heading" value="Bill To:" style="padding: 0;">
-                  <div class="position-relative">
+                  <div class="position-relative" style="z-index: 9000;">
                     <textarea class="form-control" id="to_details" name="to_details" rows="1" placeholder="Start typing to see clients suggestions..." required><?= htmlspecialchars($_GET['walk_in_name'] ?? $_POST['walk_in_name'] ?? '') ?></textarea>
-                    <div id="client-suggestions" class="position-absolute w-100" style="z-index: 9999; display: none; max-height: 200px; overflow-y: auto; background-color: white; border: 1px solid #ddd; border-radius: 0 0 4px 4px; box-shadow: 0 6px 12px rgba(0,0,0,0.15); top: 100%; left: 0;"></div>
+                    <div id="client-suggestions" class="position-absolute w-100" style="z-index: 99999; display: none; max-height: 200px; overflow-y: auto; background-color: white; border: 1px solid #ddd; border-radius: 0 0 4px 4px; box-shadow: 0 6px 12px rgba(0,0,0,0.15); top: 100%; left: 0;"></div>
                   </div>
                   <input type="hidden" name="client_id" id="client_id" value="-1">
                 </div>
@@ -1476,6 +1476,17 @@ $extraStyles = <<<EOT
   .client-suggestion-item strong {
     font-weight: bold;
     color: #0d6efd;
+  }
+  
+  /* Fix for dropdown overlay issues */
+  .position-relative {
+    position: relative !important;
+  }
+  
+  #client-suggestions {
+    position: absolute !important;
+    z-index: 99999 !important;
+    box-shadow: 0 8px 16px rgba(0,0,0,0.2) !important;
   }
   
   /* Additional styles for client suggestions */
