@@ -47,10 +47,4 @@ This project follows the MVC (Model-View-Controller) architecture:
 - **Views**: Handle the presentation layer
 - **Controllers**: Handle user input and application flow
 
-## License
 
-MIT License
-
-## Contact
-
-For questions or support, please open an issue on GitHub.
