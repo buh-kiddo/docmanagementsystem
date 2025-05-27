@@ -23,7 +23,7 @@ A comprehensive document management system for creating, managing, and tracking 
 
 1. Clone the repository to your web server directory:
    ```
-   git clone https://github.com/yourusername/Document_Management_System.git
+   git clone https://github.com/buh-kiddo/docmanagementsystem.git
    ```
 
 2. Import the database schema from `database/schema.sql`
@@ -49,8 +49,8 @@ This project follows the MVC (Model-View-Controller) architecture:
 
 ## License
 
-[Your License Here]
+MIT License
 
 ## Contact
 
-[Your Contact Information]
+For questions or support, please open an issue on GitHub.
