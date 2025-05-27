@@ -1,0 +1,1358 @@
+<?php
+/**
+ * Document Management System
+ * LPO Edit Form
+ */
+
+// Start the session to access session variables (only if not already started)
+if (session_status() == PHP_SESSION_NONE) {
+    session_start();
+}
+
+// Check if we're in edit mode
+$isEditMode = isset($isEditMode) && $isEditMode === true;
+
+// If document is not set but we have an ID, try to load it directly
+if ((empty($document) || count((array)$document) <= 1) && isset($_GET['id'])) {
+    require_once __DIR__ . '/../../../models/Document.php';
+    $documentModel = new Document();
+    $document = $documentModel->getDocument($_GET['id']);
+    
+    if ($document) {
+        $isEditMode = true; // Force edit mode since we have a document
+        
+        // Get document items if not already set
+        if (empty($items) && isset($document['items'])) {
+            $items = $document['items'];
+        } else if (empty($items)) {
+            $items = $documentModel->getDocumentItems($_GET['id']);
+        }
+    }
+}
+
+// Extract items from document array if they exist but $items is not set
+if (empty($items) && isset($document['items']) && is_array($document['items']) && count($document['items']) > 0) {
+    $items = $document['items'];
+}
+
+// Ensure we have company data
+if (empty($company) && !empty($document['company_id'])) {
+    require_once __DIR__ . '/../../../models/Company.php';
+    $companyModel = new Company();
+    $company = $companyModel->getCompany($document['company_id']);
+}
+
+// Ensure we have clients data for the dropdown
+if (empty($clients)) {
+    require_once __DIR__ . '/../../../models/Client.php';
+    $clientModel = new Client();
+    $clients = $clientModel->getAllClients();
+}
+
+?>
+<!-- Include Bootstrap CSS -->
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" rel="stylesheet">
+<!-- Include Document Form CSS -->
+<link href="/Document_Management_System/assets/css/document-edit_form.css" rel="stylesheet">
+
+<div class="container-fluid py-4">
+  <form method="post" action="<?= isset($formAction) ? $formAction : '' ?>" class="needs-validation" novalidate enctype="multipart/form-data">
+    <div class="document-editor" style="max-width: 1140px; margin: 0 auto;">
+      <div class="row mb-4">
+        <div class="col-md-5">
+          <div class="logo-container" id="logo-container" onclick="document.getElementById('logo-upload').click()" style="padding-left: 0; margin-left: 0;">
+            <?php
+            // Get company logo
+            $logoPath = null;
+            $companyId = null;
+            
+            // Get company ID from document or default to 1
+            if ($isEditMode && !empty($document['company_id'])) {
+              $companyId = $document['company_id'];
+            } else {
+              // Try to get company ID from session
+              $companyId = isset($_SESSION['company_id']) ? $_SESSION['company_id'] : 1;
+            }
+            
+            // Database query to get company logo
+            try {
+              require_once __DIR__ . '/../../../config/database.php';
+              $db = getDbConnection();
+              
+              // Query to get company logo
+              $sql = "SELECT logo FROM companies WHERE id = ?";
+              $stmt = $db->prepare($sql);
+              $stmt->bind_param('i', $companyId);
+              $stmt->execute();
+              $result = $stmt->get_result();
+              
+              if ($result && $result->num_rows > 0) {
+                $company = $result->fetch_assoc();
+                if (!empty($company['logo'])) {
+                  $logoPath = '/Document_Management_System/uploads/companies/' . $company['logo'];
+                }
+              }
+            } catch (Exception $e) {
+              // Handle exception silently
+            }
+            
+            // Fallback options if direct query fails
+            if (empty($logoPath)) {
+              // Try document logo_path
+              if ($isEditMode && !empty($document['logo_path'])) {
+                $logoPath = $document['logo_path'];
+              }
+              // Try pdf_path
+              else if ($isEditMode && !empty($document['pdf_path']) && 
+                      (strpos($document['pdf_path'], 'logo_') !== false || 
+                       strpos($document['pdf_path'], 'uploads/documents/') !== false)) {
+                $logoPath = $document['pdf_path'];
+              }
+              // Try session
+              else if (isset($_SESSION['document_logo_path']) && !empty($_SESSION['document_logo_path'])) {
+                $logoPath = $_SESSION['document_logo_path'];
+                error_log("EDIT FORM - Using logo path from session: " . $logoPath);
+              }
+            }
+            
+            // Force a default logo if all else fails
+            if (empty($logoPath)) {
+              // Use a default logo as last resort
+              $logoPath = '/Document_Management_System/assets/img/default-logo.png';
+            }
+            
+            // Always show logo container, even if we don't have a logo yet
+            ?>
+              <?php if (!empty($logoPath)): ?>
+              <!-- Logo is available, display it -->
+              <div class="placeholder" id="logo-placeholder" style="display: none;">
+                <div class="text-muted"><i class="fas fa-plus me-2"></i>Add Your Logo</div>
+              </div>
+              <img id="logo-preview" class="img-fluid" src="<?= htmlspecialchars($logoPath) ?>" style="max-height: 140px; max-width: 100%; object-fit: contain; display: block;" alt="Company Logo">
+              <input type="hidden" name="existing_logo" value="<?= htmlspecialchars($logoPath) ?>">
+              <input type="hidden" name="logo_data" value="<?= htmlspecialchars($logoPath) ?>">
+              <?php else: ?>
+              <!-- No logo available, show placeholder -->
+              <div class="placeholder" id="logo-placeholder">
+                <div class="text-muted"><i class="fas fa-plus me-2"></i>Add Your Logo</div>
+              </div>
+              <img id="logo-preview" class="img-fluid" style="max-height: 140px; max-width: 100%; object-fit: contain; display: none;" alt="Your Logo">
+              <?php endif; ?>
+            <input type="file" id="logo-upload" name="logo" accept="image/*" class="d-none" onchange="previewLogo(event)">
+          </div>
+        </div>
+        <div class="col-md-1"></div><!-- Spacer column -->
+        <div class="col-md-6">
+          <div class="text-end d-flex flex-column justify-content-center h-100">
+            <h1 class="document-title mb-3">Local Purchase Order</h1>
+            <div class="document-number d-flex justify-content-end">
+              <div class="input-group" style="max-width: 220px; margin-left: auto;">
+                <span class="input-group-text">#</span>
+                <input class="form-control text-end" type="text" id="document_number" name="document_number" value="<?= htmlspecialchars($document['document_number'] ?? '') ?>" required>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    <!-- From, Supplier, and Dates Section -->
+    <div class="row mt-5">
+        <div class="col-12">
+            <div class="row">
+                <!-- Left Column: FROM and Supplier -->
+                <div class="col-md-5">
+                    <!-- FROM Row -->
+                    <div class="mb-4">
+                        <div class="d-flex align-items-center">
+                            <span class="text-muted fw-bold me-3" style="min-width: 80px;">FROM</span>
+                            <input type="text" class="form-control bg-light py-2" value="<?= htmlspecialchars($company['name'] ?? '') ?>" readonly>
+                        </div>
+                    </div>
+                    
+                    <!-- Supplier Row -->
+                    <div class="mb-4">
+                        <div class="d-flex align-items-center">
+                            <span class="text-muted fw-bold me-3" style="min-width: 80px;">Supplier:</span>
+                            <select class="form-select" id="client_id" name="client_id" required>
+                                <option value="">Select Supplier</option>
+                                <?php foreach ($clients as $client): ?>
+                                    <option value="<?= $client['id'] ?>" <?= (isset($document['client_id']) && $document['client_id'] == $client['id']) ? 'selected' : '' ?>>
+                                        <?= htmlspecialchars($client['name']) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <!-- Delivery Location Row -->
+                    <div class="mb-4">
+                        <div class="d-flex align-items-center">
+                            <span class="text-muted fw-bold me-3" style="min-width: 80px;">Delivery:</span>
+                            <textarea class="form-control bg-light py-2" id="ship_to_details" name="ship_to_details" rows="2"><?= htmlspecialchars($document['ship_to_details'] ?? '') ?></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Supplier Address (Hidden but still editable) -->
+                    <div class="mb-3 d-none">
+                        <textarea class="form-control" id="to_details" name="to_details" rows="3"><?= htmlspecialchars($document['to_details'] ?? '') ?></textarea>
+                    </div>
+                </div>
+                
+                <!-- Spacer column -->
+                <div class="col-md-1"></div>
+                
+                <!-- Right Column: Dates and Reference -->
+                <div class="col-md-6">
+                    <!-- Issue Date Row -->
+                    <div class="mb-4">
+                        <div class="d-flex align-items-center justify-content-end">
+                            <span class="text-muted fw-bold me-3" style="min-width: 110px;">Issue Date:</span>
+                            <input type="date" class="form-control bg-light py-2" id="document_date" name="document_date" value="<?= !empty($document['document_date']) ? date('Y-m-d', strtotime($document['document_date'])) : date('Y-m-d') ?>" required style="width: 250px;">
+                        </div>
+                    </div>
+                    
+                    <!-- Delivery Date Row -->
+                    <div class="mb-4">
+                        <div class="d-flex align-items-center justify-content-end">
+                            <span class="text-muted fw-bold me-3" style="min-width: 110px;">Delivery Date:</span>
+                            <input type="date" class="form-control bg-light py-2" id="due_date" name="due_date" value="<?= !empty($document['due_date']) ? date('Y-m-d', strtotime($document['due_date'])) : date('Y-m-d', strtotime('+7 days')) ?>" required style="width: 250px;">
+                        </div>
+                    </div>
+
+                    <!-- Reference Row -->
+                    <div class="mb-4">
+                        <div class="d-flex align-items-center justify-content-end">
+                            <span class="text-muted fw-bold me-3" style="min-width: 110px;">Reference:</span>
+                            <input type="text" class="form-control bg-light py-2" id="reference" name="reference" value="<?= htmlspecialchars($document['reference'] ?? '') ?>" style="width: 250px;">
+                        </div>
+                    </div>
+                    
+                    <!-- Prepared By Row -->
+                    <div class="mb-4">
+                        <div class="d-flex align-items-center justify-content-end">
+                            <span class="text-muted fw-bold me-3" style="min-width: 110px;">Prepared By:</span>
+                            <input type="text" class="form-control bg-light py-2" id="prepared_by" name="prepared_by" value="<?= htmlspecialchars($document['prepared_by'] ?? $document['first_name'] . ' ' . $document['last_name'] ?? $_SESSION['user_name'] ?? '') ?>" style="width: 250px;">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Line Items -->
+    <div class="card border-0 shadow-sm mt-4 mb-4">
+      <div class="card-body">
+        <!-- Line Items Header -->
+        <div class="row mb-3 pb-2 bg-dark-navy text-white" style="background-color: #102C54; border-radius: 5px; padding-top: 10px;">
+          <div class="col-md-5 text-white">
+            <input type="text" class="form-control-plaintext fw-bold text-white" value="Item" name="item_header" style="background-color: transparent;">
+          </div>
+          <div class="col-md-2 text-center">
+            <input type="text" class="form-control-plaintext fw-bold text-white text-center" value="Qty" name="quantity_header" style="background-color: transparent;">
+          </div>
+          <div class="col-md-2 text-end item-rate-header">
+            <input type="text" class="form-control-plaintext fw-bold text-white text-center" value="Rate" name="unit_cost_header" style="background-color: transparent;">
+          </div>
+          <div class="col-md-2 text-end item-amount-header">
+            <input type="text" class="form-control-plaintext fw-bold text-white text-center" value="Amount" name="amount_header" style="background-color: transparent;">
+          </div>
+          <!-- Action column (no header) -->
+          <div class="col-md-1 text-center"></div>
+        </div>
+        
+        <!-- Line Items Container -->
+        <div id="line-items-container" class="mb-3">
+          <?php if ($isEditMode && (!empty($document['items']) || !empty($items))): ?>
+            <!-- Display existing items in edit mode -->
+            <?php foreach ((!empty($document['items']) ? $document['items'] : $items) as $item): ?>
+              <div class="line-item row mb-3 py-2 border-bottom">
+                <div class="col-md-5">
+                  <textarea name="item_description[]" class="form-control" placeholder="Item description" rows="1" style="resize: none; overflow: hidden;" required><?= htmlspecialchars($item['description']) ?></textarea>
+                  <!-- Hidden fields for tax and discount rates -->
+                  <input type="hidden" name="item_tax_rate[]" value="<?= $item['tax_rate'] ?? 16 ?>" class="item-tax-rate">
+                  <input type="hidden" name="item_discount_rate[]" value="<?= $item['discount_rate'] ?? 0 ?>" class="item-discount-rate">
+                </div>
+                <div class="col-md-2">
+                  <input type="number" name="item_quantity[]" class="form-control text-center item-quantity" value="<?= $item['quantity'] ?>" min="1" step="1" required style="width: 100%;">
+                </div>
+                <div class="col-md-2">
+                  <input type="text" name="item_unit_price[]" class="form-control text-end item-price" value="<?= number_format($item['unit_price'], 2, '.', ',') ?>" required style="width: 100%;">
+                </div>
+                <div class="col-md-2">
+                  <input type="text" name="item_amount[]" class="form-control text-end item-total" value="<?= number_format($item['quantity'] * $item['unit_price'], 2, '.', ',') ?>" readonly style="width: 100%;">
+                </div>
+                <div class="col-md-1 text-center">
+                  <button type="button" class="btn btn-sm btn-outline-danger remove-line-item" style="width: 32px; height: 32px; padding: 0;">
+                    <i class="fas fa-times"></i>
+                  </button>
+                </div>
+              </div>
+            <?php endforeach; ?>
+          <?php else: ?>
+            <!-- Empty state for new quotations -->
+            <div class="text-center py-4 text-muted" id="empty-line-item">
+              <i class="fas fa-info-circle me-2"></i>No items added yet. Click the 'Add Line Item' button to add your first item.
+            </div>
+          <?php endif; ?>
+        </div>
+        
+        <!-- Add Line Item Button -->
+        <div class="text-start mt-3">
+          <button type="button" class="btn btn-outline-primary" id="add-line-item">
+            <i class="fas fa-plus me-2"></i>Add Line Item
+          </button>
+        </div>
+      </div>
+    </div>
+        
+    <!-- Line Item Template (hidden) -->
+    <template id="line-item-template">
+      <div class="line-item row mb-3 py-2 border-bottom">
+        <div class="col-md-5">
+          <textarea name="item_description[]" class="form-control" placeholder="Item description" rows="1" style="resize: none; overflow: hidden;" required></textarea>
+          <!-- Hidden fields for tax and discount rates -->
+          <input type="hidden" name="item_tax_rate[]" value="16" class="item-tax-rate">
+          <input type="hidden" name="item_discount_rate[]" value="0" class="item-discount-rate">
+        </div>
+        <div class="col-md-2">
+          <input type="number" name="item_quantity[]" class="form-control text-center item-quantity" value="1" min="1" step="1" required style="width: 100%;">
+        </div>
+        <div class="col-md-2">
+          <input type="text" name="item_unit_price[]" class="form-control text-end item-price" value="0.00" required style="width: 100%;">
+        </div>
+        <div class="col-md-2">
+          <input type="text" name="item_amount[]" class="form-control text-end item-total" value="0.00" readonly style="width: 100%;">
+        </div>
+        <div class="col-md-1 text-center">
+          <button type="button" class="btn btn-sm btn-outline-danger remove-line-item" style="width: 32px; height: 32px; padding: 0;">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+      </div>
+    </template>
+        </div>
+    </div>
+    
+    <!-- Totals and Notes Section -->
+    <div class="row mt-4">
+      <!-- Notes and Terms Section -->
+      <div class="col-md-7">
+        <div class="card border-0 shadow-sm mb-4">
+          <div class="card-body">
+            <!-- Terms -->
+            <div>
+              <label class="form-label fw-bold">Terms</label>
+              <textarea class="form-control w-100" placeholder="Terms and conditions - late fees, payment methods, delivery schedule, etc." name="terms_conditions" id="terms_conditions" rows="2" style="min-width: 100%;"><?= $isEditMode && isset($document['terms_conditions']) ? htmlspecialchars($document['terms_conditions']) : "1. This LPO is valid for 30 days from the date of issue.\n2. Prices are subject to change without prior notice.\n3. Payment terms: 50% advance, balance upon delivery." ?></textarea>
+            </div>
+
+            <!-- Notes -->
+            <div class="mb-4">
+              <label class="form-label fw-bold">Notes</label>
+              <textarea class="form-control w-110" placeholder="Notes - any relevant information not already covered." name="notes" id="notes" rows="4" style="min-width: 100%;"><?= $isEditMode && isset($document['notes']) ? htmlspecialchars($document['notes']) : '' ?></textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+    
+      <!-- Spacer column -->
+      <div class="col-md-1"></div>
+    
+      <!-- Totals Section -->
+      <div class="col-md-4">
+        <div class="card border-0 shadow-sm">
+          <div class="card-body">
+            <table class="totals-table">
+              <tr>
+                <td>Subtotal:</td>
+                <td><input type="text" class="form-control text-end totals-field" id="subtotal" name="subtotal" value="<?= $isEditMode && isset($document['subtotal']) ? number_format($document['subtotal'], 2) : '0.00' ?>" readonly></td>
+              </tr>
+              <?php
+              // Always show discount row when editing a document with discount
+              $showDiscountRow = $isEditMode && isset($document['discount_amount']) && $document['discount_amount'] > 0;
+              ?>
+              <tr id="discount-row" style="<?= $showDiscountRow ? '' : 'display: none;' ?>">
+                <td>Discount:</td>
+                <td>
+                  <div class="input-group">
+                    <input type="number" class="form-control text-end totals-field mt-2" step="0.01" id="discount_rate" name="discount_rate" value="<?= $isEditMode && isset($document['discount_amount']) && $document['subtotal'] > 0 ? ($document['discount_amount'] / $document['subtotal'] * 100) : '0' ?>">
+                    <span class="input-group-text discount-type mt-2" id="discount-type-toggle" style="cursor: pointer; border-top-right-radius: 5px; border-bottom-right-radius: 5px;">%</span>
+                    <input type="hidden" id="discount_type" name="discount_type" value="percentage">
+                    <input type="hidden" id="discount_row_visible" name="discount_row_visible" value="<?= $isEditMode && isset($document['discount_amount']) && $document['discount_amount'] > 0 ? 'true' : 'false' ?>">
+                  </div>
+                </td>
+              </tr>
+              <?php
+              // Always show tax row when editing a document with tax
+              $showTaxRow = $isEditMode && isset($document['tax_amount']) && $document['tax_amount'] > 0;
+              ?>
+              <tr id="tax-row" style="<?= $showTaxRow ? '' : 'display: none;' ?>">
+                <td>Tax Rate:</td>
+                <td>
+                  <div class="input-group">
+                    <input type="number" class="form-control text-end totals-field mt-2" step="0.01" id="tax_rate" name="tax_rate" value="<?= $isEditMode && isset($document['tax_amount']) && ($document['subtotal'] - $document['discount_amount']) > 0 ? ($document['tax_amount'] / ($document['subtotal'] - $document['discount_amount']) * 100) : '16' ?>">
+                    <span class="input-group-text tax-type mt-2" id="tax-type-toggle" style="cursor: pointer; border-top-right-radius: 5px; border-bottom-right-radius: 5px;">%</span>
+                    <input type="hidden" id="tax_type" name="tax_type" value="percentage">
+                  </div>
+                </td>
+              </tr>
+              <?php
+              // Get shipping amount from the database when editing, or default to 0
+              $shippingAmount = 0;
+              
+              // When editing, always use the exact value stored in the database
+              if ($isEditMode && isset($document['shipping_amount'])) {
+                $shippingAmount = (float)$document['shipping_amount'];
+                error_log("Using shipping amount from database: {$shippingAmount}");
+              }
+              // For new documents, check session
+              else if (isset($_SESSION['document_additional_data']['shipping_amount'])) {
+                $shippingAmount = (float)$_SESSION['document_additional_data']['shipping_amount'];
+                error_log("Using shipping amount from session: {$shippingAmount}");
+              }
+              
+              // For display in the input field, we need to ensure the shipping amount is properly formatted
+              // with thousands separators to match the expected format
+              $formattedShippingAmount = number_format($shippingAmount, 2, '.', ',');
+              
+              // Debug the shipping amount
+              error_log("Shipping amount: {$shippingAmount}, Formatted: {$formattedShippingAmount}");
+              
+              // Determine if shipping row should be displayed
+              $showShippingRow = $shippingAmount > 0;
+              ?>
+              <tr id="shipping-row" style="<?= $showShippingRow ? '' : 'display: none;' ?>">
+                <td>Shipping:</td>
+                <td><input type="text" class="form-control text-end totals-field mt-2" id="shipping_amount" name="shipping_amount" value="<?= $formattedShippingAmount ?>"></td>
+              </tr>
+              <tr>
+                <td colspan="2">
+                  <div class="d-flex justify-content-between mt-2 mb-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="add-discount">
+                      <i class="fas fa-tag me-1"></i> Discount
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="add-tax">
+                      <i class="fas fa-percent me-1"></i> Tax
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="add-shipping">
+                      <i class="fas fa-truck me-1"></i> Shipping
+                    </button>
+                  </div>
+                </td>
+              </tr>
+              <tr>
+                <td colspan="2"><hr></td>
+              </tr>
+              <tr>
+                <td><strong>Total:</strong></td>
+                <td><input type="text" class="form-control text-end fw-bold totals-field" id="total_amount" name="total_amount" value="<?= $isEditMode && isset($document['total_amount']) ? number_format($document['total_amount'], 2) : '0.00' ?>" readonly></td>
+              </tr>
+
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Hidden fields -->
+    <input type="hidden" id="document_type_id" name="document_type_id" value="2"> <!-- LPO type -->
+    <input type="hidden" id="status" name="status" value="<?= $isEditMode ? $document['status'] : 'draft' ?>">
+    <input type="hidden" id="title" name="title" value="<?= $isEditMode && isset($document['title']) ? htmlspecialchars($document['title']) : 'Local Purchase Order' ?>">
+  
+    <!-- Authorization Section -->
+    <div class="row mt-4 mb-3">
+      <div class="col-md-12">
+        <div class="card border-0 shadow-sm">
+          <div class="card-header bg-dark-navy text-white py-2">
+            <h5 class="mb-0">Authorization</h5>
+          </div>
+          <div class="card-body">
+            <div class="row">
+              <div class="col-md-6">
+                <div class="mb-3">
+                  <label for="authorized_by" class="form-label">Authorized By</label>
+                  <input type="text" class="form-control" id="authorized_by" name="authorized_by" value="<?= htmlspecialchars($document['authorized_by'] ?? '') ?>">
+                  <small class="text-muted">Person authorizing this LPO</small>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="mb-3">
+                  <label for="received_by" class="form-label">Received By</label>
+                  <input type="text" class="form-control" id="received_by" name="received_by" value="<?= htmlspecialchars($document['received_by'] ?? '') ?>">
+                  <small class="text-muted">Person receiving this LPO (usually the supplier)</small>
+                </div>
+              </div>
+            </div>
+            
+            <!-- Keep the authorization date field but hide it -->
+            <div class="d-none">
+              <input type="date" class="form-control" id="authorized_date" name="authorized_date" value="<?= !empty($document['authorized_date']) ? date('Y-m-d', strtotime($document['authorized_date'])) : date('Y-m-d') ?>">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Submit Buttons -->
+    <div class="d-flex justify-content-end mt-4 mb-3 gap-2">
+      <button type="button" id="cancel-btn" class="btn btn-outline-secondary btn-lg cancel-btn" onclick="window.location.href='index.php'">
+        <i class="fas fa-times me-2"></i> Cancel
+      </button>
+      <button type="submit" name="save_draft" value="1" class="btn btn-outline-primary btn-lg">
+        <i class="fas fa-save me-2"></i> Save Draft
+      </button>
+      <button type="submit" class="btn btn-primary btn-lg">
+        <i class="fas fa-file-invoice me-2"></i> <?= $isEditMode ? 'Update LPO' : 'Create LPO' ?>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Function to update header widths based on input fields
+  function updateHeaderWidths() {
+    const lineItems = document.querySelectorAll('.line-item');
+    if (!lineItems || lineItems.length === 0) return;
+    
+    const firstItem = lineItems[0];
+    
+    // Get column elements from the first line item
+    const itemCol = firstItem.querySelector('.col-md-5');
+    const qtyCol = firstItem.querySelector('.item-quantity').closest('.col-md-2');
+    const rateCol = firstItem.querySelector('.item-price').closest('.col-md-2');
+    const amountCol = firstItem.querySelector('.item-total').closest('.col-md-2');
+    const actionCol = firstItem.querySelector('.remove-line-item').closest('.col-md-1');
+    
+    // Get header columns
+    const itemHeader = document.querySelector('[name="item_header"]').closest('.col-md-5');
+    const qtyHeader = document.querySelector('[name="quantity_header"]').closest('.col-md-2');
+    const rateHeader = document.querySelector('.item-rate-header');
+    const amountHeader = document.querySelector('.item-amount-header');
+    const actionHeader = document.querySelector('.row.mb-3.pb-2.bg-dark-navy').lastElementChild;
+    
+    // No need to adjust widths as we're using Bootstrap grid system with consistent column classes
+  }
+  
+  // Logo preview function
+  function previewLogo(event) {
+    const file = event.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const preview = document.getElementById('logo-preview');
+        const placeholder = document.getElementById('logo-placeholder');
+        const logoContainer = document.getElementById('logo-container');
+        
+        if (preview) {
+          preview.src = e.target.result;
+          preview.style.display = 'block'; // Show the image
+          
+          if (placeholder) {
+            placeholder.style.display = 'none'; // Hide the placeholder
+          }
+          
+          // Remove the border from the logo container
+          if (logoContainer) {
+            logoContainer.style.border = 'none';
+            logoContainer.style.backgroundColor = 'transparent';
+          }
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  }
+  
+  document.addEventListener('DOMContentLoaded', function() {
+    // Initialize the form
+    // Initialize header widths after a short delay to ensure all elements are rendered
+    setTimeout(updateHeaderWidths, 100);
+    // Client search autocomplete functionality
+    const clientSearch = document.getElementById('client_search');
+    const clientDropdown = document.getElementById('client_dropdown');
+    const clientSelect = document.getElementById('client_id');
+    const clientMap = {};
+    
+    // Create a map of client names to their details
+    if (clientSelect) {
+      Array.from(clientSelect.options).forEach(option => {
+        if (option.value) {
+          clientMap[option.textContent.trim()] = {
+            id: option.value,
+            name: option.textContent.trim()
+          };
+        }
+      });
+    }
+    
+    // Function to filter and display client suggestions
+    function updateClientSuggestions(searchText) {
+      // Clear existing suggestions
+      clientDropdown.innerHTML = '';
+      
+      if (searchText.length > 0) {
+        // Filter clients based on search text
+        const filteredClients = Object.keys(clientMap).filter(clientName => {
+          return clientName.toLowerCase().includes(searchText.toLowerCase());
+        });
+        
+        if (filteredClients.length > 0) {
+          // Show the dropdown
+          clientDropdown.style.display = 'block';
+          
+          // Add matching clients to dropdown with styling
+          filteredClients.forEach(clientName => {
+            const item = document.createElement('div');
+            item.className = 'px-3 py-2 border-bottom client-suggestion';
+            item.textContent = clientName;
+            item.style.cursor = 'pointer';
+            item.style.transition = 'background-color 0.2s';
+            
+            // Highlight the matching part
+            const index = clientName.toLowerCase().indexOf(searchText.toLowerCase());
+            if (index >= 0) {
+              const before = clientName.substring(0, index);
+              const match = clientName.substring(index, index + searchText.length);
+              const after = clientName.substring(index + searchText.length);
+              item.innerHTML = before + '<strong>' + match + '</strong>' + after;
+            }
+            
+            // Hover effect
+            item.addEventListener('mouseover', function() {
+              this.style.backgroundColor = '#f8f9fa';
+            });
+            
+            item.addEventListener('mouseout', function() {
+              this.style.backgroundColor = 'white';
+            });
+            
+            // Click event to select client
+            item.addEventListener('click', function() {
+              clientSearch.value = clientName;
+              clientDropdown.style.display = 'none';
+              
+              // Update the client_id field
+              const selectedClient = clientMap[clientName];
+              if (selectedClient && clientSelect) {
+                clientSelect.value = selectedClient.id;
+              }
+            });
+            
+            clientDropdown.appendChild(item);
+          });
+        } else {
+          clientDropdown.style.display = 'none';
+        }
+      } else {
+        clientDropdown.style.display = 'none';
+      }
+    }
+    
+    // Event listener for client search input
+    if (clientSearch) {
+      clientSearch.addEventListener('input', function() {
+        updateClientSuggestions(this.value);
+      });
+      
+      // Close dropdown when clicking outside
+      document.addEventListener('click', function(e) {
+        if (e.target !== clientSearch && e.target !== clientDropdown) {
+          clientDropdown.style.display = 'none';
+        }
+      });
+      
+      // Handle keyboard navigation
+      clientSearch.addEventListener('keydown', function(e) {
+        const items = clientDropdown.querySelectorAll('.client-suggestion');
+        const activeItem = clientDropdown.querySelector('.client-suggestion.active');
+        let index = -1;
+        
+        if (activeItem) {
+          index = Array.from(items).indexOf(activeItem);
+        }
+        
+        // Down arrow
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          if (index < items.length - 1) {
+            if (activeItem) activeItem.classList.remove('active');
+            items[index + 1].classList.add('active');
+            items[index + 1].style.backgroundColor = '#e9ecef';
+          }
+        }
+        
+        // Up arrow
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (index > 0) {
+            if (activeItem) activeItem.classList.remove('active');
+            items[index - 1].classList.add('active');
+            items[index - 1].style.backgroundColor = '#e9ecef';
+          }
+        }
+        
+        // Enter key
+        if (e.key === 'Enter' && activeItem) {
+          e.preventDefault();
+          clientSearch.value = activeItem.textContent.trim();
+          clientDropdown.style.display = 'none';
+          
+          // Update the client_id field
+          const selectedClient = clientMap[clientSearch.value];
+          if (selectedClient && clientSelect) {
+            clientSelect.value = selectedClient.id;
+          }
+        }
+      });
+    }
+    
+    // Don't try to restore logo from localStorage when in edit mode with an existing logo
+    const logoPreview = document.getElementById('logo-preview');
+    const isEditMode = <?= $isEditMode ? 'true' : 'false' ?>;
+    const hasExistingLogo = <?= (!empty($document['logo_path'])) ? 'true' : 'false' ?>;
+    
+    // Only try to restore logo from localStorage if we're not in edit mode or don't have an existing logo
+    if (!isEditMode && !hasExistingLogo) {
+      // Check if we have a saved logo in localStorage
+      const savedLogo = localStorage.getItem('invoiceLogoData');
+      if (savedLogo && logoPreview) {
+        logoPreview.src = savedLogo;
+        logoPreview.style.display = 'block';
+        
+        const placeholder = document.getElementById('logo-placeholder');
+        if (placeholder) {
+          placeholder.style.display = 'none';
+        }
+        
+        const logoContainer = document.getElementById('logo-container');
+        if (logoContainer) {
+          logoContainer.style.border = 'none';
+          logoContainer.style.backgroundColor = 'transparent';
+        }
+      }
+    }
+    
+    // Line Items
+    const itemsContainer = document.getElementById('line-items-container');
+    const addLineItemBtn = document.getElementById('add-line-item');
+    const lineItemTemplate = document.getElementById('line-item-template');
+    const emptyLineItem = document.getElementById('empty-line-item');
+    const form = document.querySelector('form');
+    
+    // Add line item
+    addLineItemBtn.addEventListener('click', function() {
+      // Hide empty line item message
+      if (emptyLineItem) {
+        emptyLineItem.style.display = 'none';
+      }
+      
+      // Clone template
+      const newRow = document.importNode(lineItemTemplate.content, true);
+      itemsContainer.appendChild(newRow);
+      
+      // Add event listeners to new row
+      const lastRow = itemsContainer.lastElementChild;
+      addLineItemListeners(lastRow);
+      
+      // Update totals
+      updateTotals();
+    });
+    
+    // Function to adjust input width based on content
+    function adjustInputWidth(input) {
+      if (!input) return;
+      
+      // Create a temporary span to measure text width
+      const span = document.createElement('span');
+      span.style.position = 'absolute';
+      span.style.visibility = 'hidden';
+      span.style.whiteSpace = 'pre';
+      span.style.font = window.getComputedStyle(input).font;
+      span.textContent = input.value || input.placeholder;
+      
+      document.body.appendChild(span);
+      const textWidth = span.getBoundingClientRect().width;
+      document.body.removeChild(span);
+      
+      // Get the current padding
+      const computedStyle = window.getComputedStyle(input);
+      const paddingLeft = parseFloat(computedStyle.paddingLeft) || 10;
+      const paddingRight = parseFloat(computedStyle.paddingRight) || 10;
+      const totalPadding = paddingLeft + paddingRight;
+      
+      // Add extra space for better appearance
+      const extraSpace = 10;
+      const minWidth = input.classList.contains('item-quantity') ? 60 : 100;
+      const newWidth = Math.max(minWidth, textWidth + totalPadding + extraSpace);
+      
+      // Set the width while preserving padding
+      input.style.width = newWidth + 'px';
+      
+      // Ensure padding is explicitly set and maintained
+      if (input.classList.contains('item-quantity')) {
+        input.style.paddingLeft = '10px';
+        input.style.paddingRight = '10px';
+      } else {
+        input.style.paddingLeft = '12px';
+        input.style.paddingRight = '12px';
+      }
+    }
+    
+    // Function to add event listeners to line item row
+    function addLineItemListeners(row) {
+      const quantityInput = row.querySelector('.item-quantity');
+      const priceInput = row.querySelector('.item-price');
+      const totalInput = row.querySelector('.item-total');
+      const descriptionInput = row.querySelector('textarea[name="item_description[]"]');
+      const removeBtn = row.querySelector('.remove-line-item');
+      
+      // Show/hide remove button on hover
+      row.addEventListener('mouseenter', function() {
+        if (removeBtn) removeBtn.style.visibility = 'visible';
+      });
+      
+      row.addEventListener('mouseleave', function() {
+        if (removeBtn) removeBtn.style.visibility = 'hidden';
+      });
+      
+      // Adjust input widths based on content
+      if (quantityInput) {
+        quantityInput.addEventListener('input', function() {
+          // Only allow numeric values
+          this.value = this.value.replace(/[^0-9]/g, '');
+          if (this.value === '') this.value = '1';
+          
+          adjustInputWidth(this);
+          calculateLineTotal();
+        });
+        adjustInputWidth(quantityInput);
+      }
+      
+      if (priceInput) {
+        priceInput.addEventListener('input', function() {
+          // When typing, allow only numbers and decimal point
+          this.value = this.value.replace(/[^0-9.]/g, '');
+          adjustInputWidth(this);
+        });
+        adjustInputWidth(priceInput);
+      }
+      
+      if (totalInput) {
+        adjustInputWidth(totalInput);
+      }
+      
+      // Auto-resize textarea for item description
+      if (descriptionInput) {
+        const autoResizeTextarea = function() {
+          // Reset height to auto to get the correct scrollHeight
+          descriptionInput.style.height = 'auto';
+          
+          // Set the height to match content (scrollHeight includes padding but not border)
+          const newHeight = descriptionInput.scrollHeight;
+          descriptionInput.style.height = newHeight + 'px';
+        };
+        
+        // Initial resize
+        autoResizeTextarea();
+        
+        // Resize on input
+        descriptionInput.addEventListener('input', autoResizeTextarea);
+      }
+      
+      // Format price with thousands separators when input changes
+      priceInput.addEventListener('blur', function() {
+        // Extract numeric value from price field (removing currency prefix and commas)
+        const price = parseFloat(this.value.replace(/[^0-9.]/g, '')) || 0;
+        // Format with thousands separator
+        this.value = price.toLocaleString('en-US', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        });
+        // Recalculate line total with the formatted price
+        calculateLineTotal();
+      });
+      
+      // Calculate line total
+      function calculateLineTotal() {
+        // Extract numeric value from price field (removing currency prefix and commas)
+        const priceValue = priceInput.value.replace(/[^0-9.]/g, '');
+        const quantity = parseFloat(quantityInput.value) || 0;
+        const price = parseFloat(priceValue) || 0;
+        const total = quantity * price;
+        
+        console.log(`Line item calculation: ${quantity} × ${price} = ${total}`);
+        
+        // Format the total with thousands separator
+        totalInput.value = total.toLocaleString('en-US', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        });
+        
+        // Adjust the Amount field width to match or exceed the Rate field width
+        const priceWidth = priceInput.offsetWidth;
+        const minAmountWidth = Math.max(priceWidth, 100); // At least as wide as the Rate field or 100px
+        totalInput.style.minWidth = minAmountWidth + 'px';
+        
+        // Also adjust based on content
+        adjustInputWidth(totalInput);
+        
+        // Update header widths to match input fields
+        updateHeaderWidths();
+        
+        updateTotals();
+      }
+      
+      // Add event listeners
+      quantityInput.addEventListener('input', calculateLineTotal);
+      priceInput.addEventListener('input', calculateLineTotal);
+      removeBtn.addEventListener('click', function() {
+        row.remove();
+        updateTotals();
+        
+        // Show empty message if no items left
+        if (itemsContainer.children.length === 0 && emptyLineItem) {
+          emptyLineItem.style.display = '';
+        }
+      });
+      
+      // Initial calculation
+      calculateLineTotal();
+    }
+    
+    // Update totals
+    function updateTotals() {
+      const subtotalInput = document.getElementById('subtotal');
+      const taxRateInput = document.getElementById('tax_rate');
+      const taxTypeInput = document.getElementById('tax_type');
+      const discountInput = document.getElementById('discount_rate');
+      const discountTypeInput = document.getElementById('discount_type');
+      const shippingInput = document.getElementById('shipping_amount');
+      const totalInput = document.getElementById('total_amount');
+      
+      // Check if we're in edit mode with existing values
+      const isEditMode = <?= $isEditMode ? 'true' : 'false' ?>;
+      const originalTotal = <?= $isEditMode && isset($document['total_amount']) ? floatval($document['total_amount']) : '0' ?>;
+      const originalSubtotal = <?= $isEditMode && isset($document['subtotal']) ? floatval($document['subtotal']) : '0' ?>;
+      const originalDiscount = <?= $isEditMode && isset($document['discount_amount']) ? floatval($document['discount_amount']) : '0' ?>;
+      const originalTax = <?= $isEditMode && isset($document['tax_amount']) ? floatval($document['tax_amount']) : '0' ?>;
+      const originalShipping = <?= $isEditMode && isset($document['shipping_amount']) ? floatval($document['shipping_amount']) : '0' ?>;
+      
+      // Get all line item totals
+      const lineTotals = [];
+      document.querySelectorAll('.item-total').forEach(function(totalField) {
+        // Remove any currency symbols, commas, and other non-numeric characters
+        const value = parseFloat(totalField.value.replace(/[^0-9.]/g, '')) || 0;
+        lineTotals.push(value);
+      });
+      
+      // Calculate subtotal
+      const subtotal = lineTotals.reduce((sum, total) => sum + total, 0);
+      
+      console.log('Line totals:', lineTotals);
+      console.log('Calculated subtotal:', subtotal);
+      
+      // If we're in edit mode and the line items haven't changed, use the original values
+      // But still allow for tax, discount and shipping changes
+      if (isEditMode && Math.abs(subtotal - originalSubtotal) < 0.01) {
+        console.log('Using original subtotal but allowing tax/discount/shipping changes');
+        subtotalInput.value = originalSubtotal.toLocaleString('en-US', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        });
+        // Don't return here - continue with calculations for tax/discount/shipping
+      }
+      
+      // Update subtotal display with thousands separator
+      subtotalInput.value = subtotal.toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+      
+      // Get tax rate/amount and discount
+      // Ensure we're getting the correct tax rate (16% for VAT)
+      const taxValue = parseFloat(taxRateInput.value) || 16; // Default to 16% if not specified
+      const taxType = taxTypeInput.value;
+      
+      console.log(`Tax rate: ${taxValue}%, type: ${taxType}`);
+      
+      // Only apply discount if the discount row is visible
+      const discountRow = document.getElementById('discount-row');
+      let discount = 0;
+      if (discountRow && discountRow.style.display !== 'none') {
+        discount = parseFloat(discountInput.value) || 0;
+        // If the discount is set to 2% but not showing in calculations, force it
+        if (discount === 0 && isEditMode && originalDiscount > 0) {
+          discount = 2; // Default to 2% if we had a discount before
+        }
+      }
+      const discountType = discountTypeInput.value || 'percentage';
+      
+      console.log(`Discount: ${discount}%, type: ${discountType}`);
+      
+      // Only apply shipping if the shipping row is visible
+      const shippingRow = document.getElementById('shipping-row');
+      let shipping = 0;
+      
+      if (shippingRow && shippingRow.style.display !== 'none') {
+        // Always get the shipping amount from the input field
+        // Clean the shipping input value (remove currency symbols and commas)
+        shipping = parseFloat(shippingInput.value.replace(/[^0-9.]/g, '')) || 0;
+        
+        console.log(`Shipping amount from input: ${shipping}`);
+        
+        // If the shipping amount is suspiciously small (e.g., 5 instead of 5000),
+        // check if there's an original shipping amount that's much larger
+        if (isEditMode && originalShipping > 0 && shipping < 100 && originalShipping > 1000) {
+          console.log(`Shipping amount looks too small (${shipping}), using original: ${originalShipping}`);
+          shipping = originalShipping;
+        }
+        
+        // Format the shipping input with proper formatting including thousands separators
+        if (shipping > 0) {
+          shippingInput.value = shipping.toLocaleString('en-US', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+          });
+        }
+      }
+      
+      // Calculate discount amount
+      let discountAmount = 0;
+      if (discountRow && discountRow.style.display !== 'none') {
+        if (discountType === 'percentage') {
+          discountAmount = subtotal * (discount / 100);
+          console.log(`Calculating discount as percentage: ${discount}% of ${subtotal} = ${discountAmount}`);
+        } else {
+          // If editing an existing document with a fixed discount amount, preserve it
+          if (isEditMode && originalDiscount > 0 && discountType === 'amount') {
+            discountAmount = originalDiscount;
+            console.log(`Using original fixed discount amount: ${discountAmount}`);
+          } else {
+            discountAmount = discount;
+            console.log(`Using fixed discount amount: ${discountAmount}`);
+          }
+        }
+      }
+      
+      // Only apply tax if the tax row is visible
+      const taxRow = document.getElementById('tax-row');
+      let taxAmount = 0;
+      if (taxRow && taxRow.style.display !== 'none') {
+        if (taxType === 'percentage') {
+          // Apply discount before calculating tax, but don't tax shipping
+          const taxableAmount = subtotal - discountAmount;
+          taxAmount = taxableAmount * (taxValue / 100);
+          console.log(`Calculating tax as percentage: ${taxValue}% of ${taxableAmount} = ${taxAmount}`);
+        } else {
+          // If editing an existing document with a fixed tax amount, preserve it
+          if (isEditMode && originalTax > 0 && taxType === 'amount') {
+            taxAmount = originalTax;
+            console.log(`Using original fixed tax amount: ${taxAmount}`);
+          } else {
+            taxAmount = taxValue;
+            console.log(`Using fixed tax amount: ${taxAmount}`);
+          }
+        }
+      }
+      
+      // Calculate total: subtotal - discount + tax + shipping
+      const total = subtotal - discountAmount + taxAmount + shipping;
+      
+      // Format total with thousands separator
+      totalInput.value = total.toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+      
+      // Log detailed calculation for debugging
+      console.log('Detailed calculation:', {
+        subtotal: subtotal,
+        discountAmount: discountAmount,
+        taxAmount: taxAmount,
+        shipping: shipping,
+        total: total
+      });
+      
+      console.log('Totals updated:', {
+        subtotal: subtotal.toFixed(2),
+        discount: discountAmount.toFixed(2),
+        tax: taxAmount.toFixed(2),
+        shipping: shipping.toFixed(2),
+        total: total.toFixed(2)
+      });
+    }
+    
+    // Add event listeners for tax, discount, and amount paid
+    const taxRow = document.getElementById('tax-row');
+    const discountRow = document.getElementById('discount-row');
+    const shippingRow = document.getElementById('shipping-row');
+    
+    const addTaxBtn = document.getElementById('add-tax');
+    const addDiscountBtn = document.getElementById('add-discount');
+    const addShippingBtn = document.getElementById('add-shipping');
+    
+    const taxRateInput = document.getElementById('tax_rate');
+    const discountRateInput = document.getElementById('discount_rate');
+    const shippingInput = document.getElementById('shipping_amount');
+    const taxTypeToggle = document.getElementById('tax-type-toggle');
+    const taxTypeInput = document.getElementById('tax_type');
+    const discountTypeToggle = document.getElementById('discount-type-toggle');
+    const discountTypeInput = document.getElementById('discount_type');
+    
+    // Add event listeners for shipping amount
+    if (shippingInput) {
+      // Format the shipping amount on load if it has a value
+      if (shippingInput.value && parseFloat(shippingInput.value) > 0) {
+        // Format with thousands separator for display
+        const formattedValue = parseFloat(shippingInput.value).toLocaleString('en-US', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        });
+        shippingInput.value = formattedValue;
+      }
+      
+      shippingInput.addEventListener('input', function() {
+        // When user types, store the raw numeric value
+        const rawValue = this.value.replace(/[^0-9.]/g, '');
+        const numericValue = parseFloat(rawValue);
+        
+        if (!isNaN(numericValue)) {
+          // Format with thousands separator for display
+          const formattedValue = numericValue.toLocaleString('en-US', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+          });
+          this.value = formattedValue;
+        }
+        
+        // Update totals after formatting
+        updateTotals();
+      });
+    }
+    
+    // Add tax rate input event listener
+    if (taxRateInput) {
+      taxRateInput.addEventListener('input', updateTotals);
+    }
+    
+    if (discountRateInput) {
+      discountRateInput.addEventListener('input', function() {
+        // Format with plain numbers without currency prefix
+        const value = parseFloat(this.value) || 0;
+        this.value = value.toFixed(2);
+        updateTotals();
+      });
+    }
+    
+    if (shippingInput) {
+      shippingInput.addEventListener('input', function() {
+        // Format with plain numbers without currency prefix
+        const value = parseFloat(this.value.replace(/[^0-9.]/g, '')) || 0;
+        this.value = value.toFixed(2);
+        updateTotals();
+      });
+    }
+    
+    // Toggle type handlers
+    if (taxTypeToggle) {
+      taxTypeToggle.addEventListener('click', function() {
+        if (taxTypeInput.value === 'percentage') {
+          taxTypeInput.value = 'amount';
+          taxTypeToggle.textContent = 'KES';
+          taxRateInput.step = '0.01';
+          taxRateInput.value = '0.00';
+        } else {
+          taxTypeInput.value = 'percentage';
+          taxTypeToggle.textContent = '%';
+          taxRateInput.step = '0.01';
+          taxRateInput.value = '16';
+        }
+        updateTotals();
+      });
+    }
+    
+    if (discountTypeToggle) {
+      discountTypeToggle.addEventListener('click', function() {
+        if (discountTypeInput.value === 'percentage') {
+          discountTypeInput.value = 'amount';
+          discountTypeToggle.textContent = 'KES';
+          discountRateInput.step = '0.01';
+          discountRateInput.value = '0.00';
+        } else {
+          discountTypeInput.value = 'percentage';
+          discountTypeToggle.textContent = '%';
+          discountRateInput.step = '0.01';
+          discountRateInput.value = '0';
+        }
+        updateTotals();
+      });
+    }
+    
+    // Toggle visibility of tax, discount, and shipping rows
+    if (addTaxBtn) {
+      addTaxBtn.addEventListener('click', function() {
+        if (taxRow) {
+          taxRow.style.display = '';
+          this.style.opacity = '0.5';
+          updateTotals();
+        }
+      });
+    }
+    
+    if (addDiscountBtn) {
+      addDiscountBtn.addEventListener('click', function() {
+        if (discountRow) {
+          discountRow.style.display = '';
+          // Update the hidden field to indicate discount row is visible
+          document.getElementById('discount_row_visible').value = 'true';
+          // Set default discount to 2% if not already set
+          if (parseFloat(discountRateInput.value) === 0) {
+            discountRateInput.value = '2';
+          }
+          this.style.opacity = '0.5';
+          updateTotals();
+        }
+      });
+    }
+    
+    if (addShippingBtn) {
+      addShippingBtn.addEventListener('click', function() {
+        if (shippingRow) {
+          shippingRow.style.display = '';
+          this.style.opacity = '0.5';
+          updateTotals();
+        }
+      });
+    }
+    
+    // If we're in edit mode and there's a discount, make sure the discount row is visible
+    if (<?= $showDiscountRow ? 'true' : 'false' ?>) {
+      if (discountRow) {
+        discountRow.style.display = '';
+        document.getElementById('discount_row_visible').value = 'true';
+        if (addDiscountBtn) addDiscountBtn.style.opacity = '0.5';
+      }
+    }
+    
+    // If we're in edit mode and there's a tax, make sure the tax row is visible
+    if (<?= $showTaxRow ? 'true' : 'false' ?>) {
+      if (taxRow) {
+        taxRow.style.display = '';
+        if (addTaxBtn) addTaxBtn.style.opacity = '0.5';
+      }
+    }
+    
+    // Update button opacity based on row visibility
+    if (taxRow && taxRow.style.display !== 'none' && addTaxBtn) {
+      addTaxBtn.style.opacity = '0.5';
+    }
+    
+    if (discountRow && discountRow.style.display !== 'none' && addDiscountBtn) {
+      addDiscountBtn.style.opacity = '0.5';
+    }
+    
+    if (shippingRow && shippingRow.style.display !== 'none' && addShippingBtn) {
+      addShippingBtn.style.opacity = '0.5';
+    }
+    
+    // Form validation
+    if (form) {
+      form.addEventListener('submit', function(event) {
+        // Make sure at least one line item exists
+        if (itemsContainer && itemsContainer.children.length === 0) {
+          event.preventDefault();
+          alert('Please add at least one line item to the invoice.');
+          return;
+        }
+        
+        // Check all required fields
+        const requiredFields = form.querySelectorAll('[required]');
+        let isValid = true;
+        
+        requiredFields.forEach(function(field) {
+          if (!field.value.trim()) {
+            isValid = false;
+            field.classList.add('is-invalid');
+          } else {
+            field.classList.remove('is-invalid');
+          }
+        });
+        
+        if (!isValid) {
+          event.preventDefault();
+          alert('Please fill in all required fields.');
+        }
+      });
+    }
+    
+    // Apply consistent padding and auto-resize to totals section fields
+    const totalsFields = [
+      document.getElementById('subtotal'),
+      document.getElementById('tax_rate'),
+      document.getElementById('discount_rate'),
+      document.getElementById('shipping_amount'),
+      document.getElementById('total_amount'),
+      document.getElementById('amount_paid'),
+      document.getElementById('balance_due')
+    ];
+    
+    totalsFields.forEach(field => {
+      if (field) {
+        // Initial adjustment
+        adjustInputWidth(field);
+        
+        // Add event listener for input changes
+        field.addEventListener('input', function() {
+          adjustInputWidth(this);
+        });
+        
+        // Ensure padding is maintained
+        field.style.paddingLeft = '12px';
+        field.style.paddingRight = '12px';
+        
+        // For fields with plain numbers without currency prefix, trigger resize when values change
+        if (field.id !== 'tax_rate' && field.id !== 'discount_rate') {
+          // Force resize on value changes from calculations
+          const observer = new MutationObserver(function(mutations) {
+            mutations.forEach(function(mutation) {
+              if (mutation.attributeName === 'value') {
+                adjustInputWidth(field);
+              }
+            });
+          });
+          
+          observer.observe(field, { attributes: true });
+        }
+      }
+    });
+  });
+
+    // Logo preview function
+    function previewLogo(event) {
+    const file = event.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const preview = document.getElementById('logo-preview');
+        const placeholder = document.getElementById('logo-placeholder');
+        
+        // Create a new image to get the dimensions
+        const img = new Image();
+        img.onload = function() {
+          // Set the preview image source
+          preview.src = e.target.result;
+          preview.style.display = 'block';
+          placeholder.style.display = 'none';
+          
+          // Adjust container if needed for very large images
+          const container = document.getElementById('logo-container');
+          if (img.width > 500 || img.height > 500) {
+            // For large images, ensure they're properly contained
+            preview.style.objectFit = 'contain';
+          }
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+  }
+</script>

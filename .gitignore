@@ -1,0 +1,49 @@
+# Ignore configuration files that might contain sensitive information
+config.php
+database.php
+.env
+
+# Ignore log files and directories
+/logs/
+*.log
+
+# Ignore user uploaded content
+/uploads/
+
+# Ignore cache files
+/cache/
+*.cache
+
+# Ignore system files
+.DS_Store
+Thumbs.db
+
+# Ignore composer dependencies
+/vendor/
+composer.lock
+
+# Ignore node modules
+/node_modules/
+package-lock.json
+
+# Ignore IDE specific files
+.idea/
+.vscode/
+*.sublime-project
+*.sublime-workspace
+*.swp
+*.swo
+
+# Ignore temporary files
+*.tmp
+*.bak
+*.swp
+*.swo
+*~
+
+# Ignore PDF files (generated documents)
+*.pdf
+
+# Ignore database files
+*.sql
+*.sqlite

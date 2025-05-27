@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quotation - QUO-202505-0002</title>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Roboto', Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            color: #333;
+            font-size: 10pt;
+            line-height: 1.6;
+            background-color: #fff;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 40px;
+            position: relative;
+        }
+        .header {
+            margin-bottom: 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            border-bottom: 1px solid #e0e0e0;
+            padding-bottom: 20px;
+        }
+        .company-info {
+            width: 50%;
+        }
+        .document-info {
+            width: 45%;
+            text-align: right;
+        }
+        .logo {
+            max-width: 180px;
+            max-height: 70px;
+            margin-bottom: 15px;
+            object-fit: contain;
+        }
+        .document-title {
+            font-size: 28pt;
+            font-weight: 700;
+            color: #2c3e50;
+            margin-bottom: 15px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .document-number {
+            font-size: 12pt;
+            margin-bottom: 15px;
+            color: #555;
+        }
+        .document-date {
+            font-size: 10pt;
+            color: #555;
+            margin-bottom: 5px;
+        }
+        .client-section {
+            display: flex;
+            flex-direction: column;
+            margin-bottom: 30px;
+        }
+        .client-info {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+        .bill-to, .quote-info {
+            flex: 1;
+            padding: 15px;
+            background-color: #f8f9fa;
+            border-radius: 5px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .quote-info {
+            margin-left: 20px;
+        }
+        .project-info {
+            padding: 20px;
+            background-color: #f0f7ff;
+            border-radius: 5px;
+            border-left: 4px solid #3498db;
+            margin-bottom: 20px;
+        }
+        .project-info h3 {
+            color: #2c3e50;
+            margin-top: 0;
+            margin-bottom: 15px;
+        }
+        .project-description {
+            margin-top: 15px;
+        }
+        .project-description h4 {
+            font-size: 16px;
+            color: #34495e;
+            margin-bottom: 10px;
+        }
+        .ship-info {
+            padding: 15px;
+            background-color: #f8f9fa;
+            border-radius: 5px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            margin-top: 20px;
+        }
+        .section-title {
+            font-weight: 500;
+            margin-bottom: 8px;
+            color: #3498db;
+            text-transform: uppercase;
+            font-size: 11pt;
+            letter-spacing: 0.5px;
+            border-bottom: 1px solid #e0e0e0;
+            padding-bottom: 5px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 30px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        th, td {
+            padding: 12px 15px;
+            text-align: left;
+        }
+        th {
+            background-color: #3498db;
+            color: white;
+            font-weight: 500;
+            text-transform: uppercase;
+            font-size: 9pt;
+            letter-spacing: 0.5px;
+        }
+        tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        tr:hover {
+            background-color: #f1f1f1;
+        }
+        .amount-column {
+            text-align: right;
+        }
+        .totals {
+            width: 350px;
+            margin-left: auto;
+            margin-bottom: 40px;
+            border: none;
+            box-shadow: none;
+        }
+        .totals tr {
+            background-color: transparent;
+        }
+        .totals tr:hover {
+            background-color: transparent;
+        }
+        .totals td {
+            padding: 8px 15px;
+            border-bottom: 1px solid #eee;
+        }
+        .totals td:first-child {
+            text-align: right;
+            font-weight: 500;
+            color: #555;
+        }
+        .totals td:last-child {
+            text-align: right;
+            font-weight: 400;
+        }
+        .totals tr:last-child td {
+            font-weight: 700;
+            color: #3498db;
+            font-size: 12pt;
+            border-top: 2px solid #3498db;
+            border-bottom: none;
+        }
+        .footer {
+            margin-top: 60px;
+            border-top: 1px solid #e0e0e0;
+            padding-top: 30px;
+        }
+        .info-box {
+            background-color: #f9f9f9;
+            border-left: 4px solid #3498db;
+            padding: 15px 20px;
+            margin-bottom: 30px;
+            border-radius: 0 5px 5px 0;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .info-box h3 {
+            margin-top: 0;
+            color: #3498db;
+            font-weight: 500;
+            font-size: 14pt;
+            margin-bottom: 10px;
+        }
+        .notes, .terms {
+            margin-bottom: 30px;
+        }
+        .signature {
+            margin-top: 60px;
+            display: flex;
+            justify-content: space-between;
+        }
+        .signature-box {
+            width: 45%;
+        }
+        .signature-line {
+            border-top: 1px solid #3498db;
+            margin-top: 60px;
+            padding-top: 10px;
+            color: #555;
+        }
+        .signature-title {
+            font-weight: 500;
+            color: #3498db;
+            margin-bottom: 5px;
+            font-size: 11pt;
+        }
+        .prepared-by {
+            margin-top: 10px;
+            font-weight: 500;
+        }
+        .validity-info {
+            margin-top: 30px;
+            padding: 15px;
+            background-color: #f8f9fa;
+            border-radius: 5px;
+        }
+        .status-stamp {
+            position: absolute;
+            top: 200px;
+            right: 50px;
+            transform: rotate(-15deg);
+            font-size: 48pt;
+            color: rgba(230, 126, 34, 0.5);
+            border: 10px solid rgba(230, 126, 34, 0.5);
+            padding: 10px;
+            border-radius: 10px;
+            text-transform: uppercase;
+            font-weight: bold;
+        }
+        .signatures {
+            margin-top: 50px;
+            display: flex;
+            justify-content: space-between;
+        }
+        .signature-box {
+            width: 45%;
+            border-top: 1px solid #333;
+            padding-top: 10px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+                
+        <div class="header">
+            <div class="company-info">
+                                    <img src="/Document_Management_System/uploads/documents/logo_6814d751d331a.png" alt="Company Logo" class="logo">
+                                <div>
+                    <strong>Galana Electricals</strong><br>
+                    75 Utawala, Nairobi<br>
+                                            +254710555648<br>
+                                                                galana@electricals.com                                    </div>
+            </div>
+            
+            <div class="document-info">
+                <div class="document-title">QUOTATION</div>
+                <div class="document-number">#QUO-202505-0002</div>
+                <div class="document-date">Date: May 2, 2025</div>
+                                    <div class="document-date">Valid Until: July 31, 2025</div>
+                            </div>
+        </div>
+                <div class="document-subtitle">
+            Quotation        </div>
+                
+        <div class="client-section">
+            <div class="client-info">
+                <div class="bill-to">
+                    <h3>Bill To</h3>
+                    <p>
+                        <strong>Makueni Boys</strong><br>
+                        Wote, Makueni, Kenya<br>
+                        makueniboys@gmail.com                         | +254722000000                    </p>
+                </div>
+                
+                <div class="quote-info">
+                    <h3>Quotation Details</h3>
+                    <p>
+                        <strong>Quotation #:</strong> QUO-202505-0002<br>
+                        <strong>Date:</strong> May 2, 2025<br>
+                        <strong>Valid Until:</strong> July 31, 2025<br>
+                                            </p>
+                </div>
+            </div>
+            
+            <div class="project-info">
+                <h3>Project Information</h3>
+                                <p><strong>Project:</strong> Supply of Cereals</p>
+                                            </div>
+            
+                </div>
+    
+    
+    
+        <h3 style="color: #3498db; margin-top: 30px; margin-bottom: 15px;">Item Details</h3>
+    <table>
+        <thead>
+            <tr>
+                <th style="width: 5%">#</th>
+                <th style="width: 40%">Description</th>
+                <th style="width: 10%">Quantity</th>
+                <th style="width: 15%">Unit Price</th>
+                <th style="width: 10%">Tax (%)</th>
+                <th style="width: 10%">Discount (%)</th>
+                <th style="width: 15%">Amount</th>
+            </tr>
+        </thead>
+        <tbody>
+                        <tr>
+                <td>1</td>
+                <td>Maize</td>
+                <td>50.00</td>
+                <td class="amount-column">KES 9.00</td>
+                <td class="amount-column">16.00%</td>
+                <td class="amount-column">0.00%</td>
+                <td class="amount-column">KES 450.00</td>
+            </tr>
+                    </tbody>
+    </table>
+    
+    <table class="totals">
+        <tr>
+            <td>Subtotal:</td>
+            <td>KES 450.00</td>
+        </tr>
+                        <tr>
+            <td>Tax:</td>
+            <td>KES 72.00</td>
+        </tr>
+                <tr>
+            <td>Total Amount:</td>
+            <td>KES 522.00</td>
+        </tr>
+    </table>
+        
+    <div class="info-box">
+        <h3>Quotation Information</h3>
+        <p>
+            <strong>Validity:</strong> This quotation is valid for 90 days from the date of issue.<br>
+            <strong>Payment Terms:</strong> 50% advance payment, 50% upon completion<br>
+            <strong>Delivery Time:</strong> To be discussed upon confirmation        </p>
+    </div>
+    
+    <div class="footer">
+                
+                    <div class="info-box">
+                <h3>Terms and Conditions</h3>
+                <p>1. This quotation is valid for 30 days from the date of issue.<br />
+2. Prices are subject to change without prior notice.<br />
+3. Payment terms: 50% advance, balance upon delivery.</p>
+            </div>
+                
+        <div class="signature">
+            <div class="signature-box">
+                <div class="signature-title">Prepared by</div>
+                <div class="signature-line">
+                    <div class="prepared-by">Davis Kivuva</div>
+                </div>
+            </div>
+            
+            <div class="signature-box">
+                <div class="signature-title">Customer Acceptance</div>
+                <div class="signature-line">
+                    _______________________________
+                </div>
+                <p style="margin-top: 20px;">Date: _________________________</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="no-print" style="text-align: center; margin-top: 40px;">
+        <button onclick="window.print()" style="padding: 10px 20px; background-color: #3498db; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: 500;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" style="vertical-align: middle; margin-right: 5px;" viewBox="0 0 16 16">
+                <path d="M5 1a2 2 0 0 0-2 2v1h10V3a2 2 0 0 0-2-2H5zm6 8H5a1 1 0 0 0-1 1v3a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-3a1 1 0 0 0-1-1z"/>
+                <path d="M0 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-1v-2a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v2H2a2 2 0 0 1-2-2V7zm2.5 1a.5.5 0 1 0 0-1 .5.5 0 0 0 0 1z"/>
+            </svg>
+            Print Quotation
+        </button>
+    </div>
+</body>
+</html>
