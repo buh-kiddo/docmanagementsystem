@@ -83,17 +83,17 @@ ob_start();
       <div class="row mt-5">
         <!-- Transaction Details section -->
         <div class="col-md-6">
-          <div class="card mb-2 border-0 shadow-sm" style="border-radius: 5px;">
+          <div class="card mb-1 border-0 shadow-sm" style="border-radius: 5px;">
             <div class="card-header bg-light border-0">
               <input type="text" class="form-control-plaintext fw-bold" name="transaction_details_label" value="Transaction Details" style="font-size: 1.25rem; padding: 0;">
             </div>
             <div class="card-body">
-              <div class="row mb-3">
+              <div class="row mb-1">
                 <div class="col-md-12">
-                  <input type="text" class="form-control-plaintext" name="bill_to_heading" value="Bill To:" style="padding: 0;">
+                  <input type="text" class="form-control-plaintext mb-1" name="bill_to_heading" value="Bill To:" style="padding: 0;">
                   <div class="position-relative">
-                    <textarea class="form-control" id="to_details" name="to_details" rows="2" placeholder="Start typing to see clients suggestions..." required><?= htmlspecialchars($_GET['walk_in_name'] ?? $_POST['walk_in_name'] ?? '') ?></textarea>
-                    <div id="client-suggestions" class="position-absolute w-100" style="z-index: 9999; display: none; max-height: 250px; overflow-y: auto; background-color: white; border: 1px solid #ddd; box-shadow: 0 4px 8px rgba(0,0,0,0.1); top: 100%;"></div>
+                    <textarea class="form-control" id="to_details" name="to_details" rows="1" placeholder="Start typing to see clients suggestions..." required><?= htmlspecialchars($_GET['walk_in_name'] ?? $_POST['walk_in_name'] ?? '') ?></textarea>
+                    <div id="client-suggestions" class="position-absolute w-100" style="z-index: 9999; display: none; max-height: 200px; overflow-y: auto; background-color: white; border: 1px solid #ddd; border-radius: 0 0 4px 4px; box-shadow: 0 6px 12px rgba(0,0,0,0.15); top: 100%; left: 0;"></div>
                   </div>
                   <input type="hidden" name="client_id" id="client_id" value="-1">
                 </div>
@@ -105,14 +105,14 @@ ob_start();
           <div class="row mb-3">
             <!-- From section -->
             <div class="col-md-6">
-              <input type="text" class="form-control-plaintext" name="from_label" value="From" style="padding: 0;">
+              <input type="text" class="form-control-plaintext mb-1" name="from_label" value="From" style="padding: 0;">
               <textarea class="form-control" rows="1" placeholder="Your Company info..." name="from_details"><?= htmlspecialchars($company['name'] ?? 'Company Name') ?></textarea>
               <input type="hidden" id="company_name" value="<?= htmlspecialchars($company['name'] ?? '')?>" readonly>
             </div>
             
             <!-- Shipping Address -->
             <div class="col-md-6">
-              <input type="text" class="form-control-plaintext" name="shipping_address_label" value="Shipping Address" style="padding: 0;">
+              <input type="text" class="form-control-plaintext mb-1" name="shipping_address_label" value="Shipping Address" style="padding: 0;">
               <textarea class="form-control" rows="1" placeholder="Enter shipping address..." name="ship_to_details"><?= htmlspecialchars($shippingAddress) ?></textarea>
             </div>
           </div>
@@ -126,15 +126,15 @@ ob_start();
             </div>
             <div class="card-body">
 
-              <div class="row mb-3">
+              <div class="row mb-4">
 
                 <div class="col-md-6">
-                  <input type="text" class="form-control-plaintext" name="issue_date_label" value="Issue Date" style="padding: 0;">
+                  <input type="text" class="form-control-plaintext mb-1" name="issue_date_label" value="Issue Date" style="padding: 0;">
                   <input type="date" class="form-control" id="issue_date" name="issue_date" value="<?= date('Y-m-d') ?>" required>
                 </div>
 
                 <div class="col-md-6">
-                  <input type="text" class="form-control-plaintext" name="valid_until_label" value="Valid Until" style="padding: 0;">
+                  <input type="text" class="form-control-plaintext mb-1" name="valid_until_label" value="Valid Until" style="padding: 0;">
                   <input type="date" class="form-control" id="valid_until" name="valid_until" value="<?= date('Y-m-d', strtotime('+30 days')) ?>" required>
                 </div>
 
@@ -142,12 +142,12 @@ ob_start();
 
               <div class="row mb-3">
                 <div class="col-md-6">
-                  <input type="text" class="form-control-plaintext" name="reference_label" value="Reference" style="padding: 0;">
+                  <input type="text" class="form-control-plaintext mb-1" name="reference_label" value="Reference" style="padding: 0;">
                   <input type="text" class="form-control" id="reference" name="reference" placeholder="Reference number or PO number">
                 </div>
 
                 <div class="col-md-6">
-                  <input type="text" class="form-control-plaintext" name="prepared_by_label" value="Prepared By" style="padding: 0;">
+                  <input type="text" class="form-control-plaintext mb-1" name="prepared_by_label" value="Prepared By" style="padding: 0;">
                   <?php
                   // Try to get the username from different possible session variables
                   $prepared_by = '';
@@ -516,9 +516,83 @@ ob_start();
   function setupClientSuggestions() {
     const toDetailsField = document.getElementById('to_details');
     const clientSuggestions = document.getElementById('client-suggestions');
+    let currentHighlightedIndex = -1;
+    let suggestionItems = [];
     
     if (toDetailsField && clientSuggestions) {
       console.log('Found to_details and client-suggestions elements');
+      
+      // Function to select a client from suggestions
+      function selectClient(item) {
+        const id = item.getAttribute('data-id');
+        const name = item.getAttribute('data-name');
+        const address = item.getAttribute('data-address');
+        const email = item.getAttribute('data-email');
+        const phone = item.getAttribute('data-phone');
+        
+        console.log('Selected client:', name);
+        
+        // Set only the client name in the textarea
+        toDetailsField.value = name;
+        
+        // Set the client ID in the hidden input
+        const clientIdInput = document.getElementById('client_id');
+        if (clientIdInput) {
+          clientIdInput.value = id;
+          console.log('Set client_id to:', id);
+        }
+        
+        // Auto-populate the shipping address field with the client's address
+        const shippingAddressField = document.querySelector('textarea[name="ship_to_details"]');
+        if (shippingAddressField && address) {
+          shippingAddressField.value = address;
+          console.log('Auto-populated shipping address with:', address);
+        }
+        
+        // Hide the suggestions
+        clientSuggestions.style.display = 'none';
+        currentHighlightedIndex = -1;
+        
+        // Focus back on the textarea
+        toDetailsField.focus();
+      }
+      
+      // Function to highlight a suggestion
+      function highlightSuggestion(index) {
+        // Remove highlight from all items
+        suggestionItems.forEach(item => {
+          item.classList.remove('highlighted-suggestion');
+        });
+        
+        // Add highlight to the selected item
+        if (index >= 0 && index < suggestionItems.length) {
+          currentHighlightedIndex = index;
+          suggestionItems[index].classList.add('highlighted-suggestion');
+          
+          // Ensure the highlighted item is visible in the scrollable area
+          const container = clientSuggestions;
+          const item = suggestionItems[index];
+          
+          // Check if item is below the visible area
+          if (item.offsetTop + item.offsetHeight > container.scrollTop + container.offsetHeight) {
+            container.scrollTop = item.offsetTop + item.offsetHeight - container.offsetHeight;
+          }
+          // Check if item is above the visible area
+          else if (item.offsetTop < container.scrollTop) {
+            container.scrollTop = item.offsetTop;
+          }
+        } else {
+          currentHighlightedIndex = -1;
+        }
+      }
+      
+      // Function to highlight matching text in suggestions
+      function highlightMatch(text, searchText) {
+        if (!searchText) return text;
+        
+        const regex = new RegExp(`(${searchText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+        return text.replace(regex, '<strong>$1</strong>');
+      }
       
       // Add input event listener to the to_details field
       toDetailsField.addEventListener('input', function() {
@@ -542,79 +616,75 @@ ob_start();
           })
           .then(data => {
             // Extract clients from the response
-            const clients = Array.isArray(data) ? data : (data.clients || []);
+            let clients = Array.isArray(data) ? data : (data.clients || []);
             console.log('Received clients:', clients);
             
-            // Log each client for debugging
-            clients.forEach((client, index) => {
-              console.log(`Client ${index + 1}:`, client.name, '- Contains M:', client.name.includes('M') || client.name.includes('m'));
-            });
+            // Limit to max 6 suggestions
+            clients = clients.slice(0, 6);
             
             // Clear previous suggestions
             clientSuggestions.innerHTML = '';
+            currentHighlightedIndex = -1;
+            
+            // Create a container for suggestions
+            const suggestionsContainer = document.createElement('div');
+            suggestionsContainer.style.width = '100%';
+            suggestionsContainer.style.backgroundColor = '#fff';
             
             if (clients.length === 0) {
-              // No clients found
-              console.log('No clients found');
-              clientSuggestions.style.display = 'none';
+              // No clients found - show fallback text
+              const noResults = document.createElement('div');
+              noResults.style.padding = '8px 12px';
+              noResults.style.color = '#666';
+              noResults.style.fontStyle = 'italic';
+              noResults.textContent = 'No clients found';
+              suggestionsContainer.appendChild(noResults);
             } else {
               // Display client suggestions
               console.log('Displaying', clients.length, 'client suggestions');
               
-              // Create a custom div for suggestions
-              let html = '<div style="width:100%; background-color:#fff;">';
-              
+              // Create suggestion items
               clients.forEach(client => {
-                html += `<div style="padding:8px 12px; cursor:pointer; display:block; border-bottom:1px solid #eee;" 
-                  data-id="${client.id}" 
-                  data-name="${client.name}" 
-                  data-address="${client.address || ''}" 
-                  data-email="${client.email || ''}" 
-                  data-phone="${client.phone || ''}">
-                  ${client.name}
-                </div>`;
-              });
-              
-              html += '</div>';
-              clientSuggestions.innerHTML = html;
-              
-              // Add click event listeners to rows
-              const items = clientSuggestions.querySelectorAll('div[data-id]');
-              items.forEach(item => {
-                item.addEventListener('click', function() {
-                  const id = this.getAttribute('data-id');
-                  const name = this.getAttribute('data-name');
-                  const address = this.getAttribute('data-address');
-                  const email = this.getAttribute('data-email');
-                  const phone = this.getAttribute('data-phone');
-                  
-                  console.log('Selected client:', name);
-                  
-                  // Set only the client name in the textarea
-                  toDetailsField.value = name;
-                  
-                  // Set the client ID in the hidden input
-                  const clientIdInput = document.getElementById('client_id');
-                  if (clientIdInput) {
-                    clientIdInput.value = id;
-                    console.log('Set client_id to:', id);
-                  }
-                  
-                  // Auto-populate the shipping address field with the client's address
-                  const shippingAddressField = document.querySelector('textarea[name="ship_to_details"]');
-                  if (shippingAddressField && address) {
-                    shippingAddressField.value = address;
-                    console.log('Auto-populated shipping address with:', address);
-                  }
-                  
-                  // Hide the suggestions
-                  clientSuggestions.style.display = 'none';
+                const item = document.createElement('div');
+                item.className = 'client-suggestion-item';
+                item.style.padding = '8px 12px';
+                item.style.cursor = 'pointer';
+                item.style.borderBottom = '1px solid #eee';
+                item.style.transition = 'background-color 0.2s';
+                
+                item.setAttribute('data-id', client.id);
+                item.setAttribute('data-name', client.name);
+                item.setAttribute('data-address', client.address || '');
+                item.setAttribute('data-email', client.email || '');
+                item.setAttribute('data-phone', client.phone || '');
+                
+                // Highlight the matching text
+                item.innerHTML = highlightMatch(client.name, searchText);
+                
+                // Add hover effect
+                item.addEventListener('mouseenter', function() {
+                  // Find index of this item
+                  const index = Array.from(suggestionsContainer.children).indexOf(this);
+                  highlightSuggestion(index);
                 });
+                
+                // Add click event
+                item.addEventListener('click', function() {
+                  selectClient(this);
+                });
+                
+                suggestionsContainer.appendChild(item);
               });
-              
-              // Show the suggestions
-              clientSuggestions.style.display = 'block';
             }
+            
+            // Add the suggestions to the DOM
+            clientSuggestions.appendChild(suggestionsContainer);
+            
+            // Update the suggestion items array
+            suggestionItems = Array.from(clientSuggestions.querySelectorAll('.client-suggestion-item'));
+            
+            // Show the suggestions
+            clientSuggestions.style.display = 'block';
           })
           .catch(error => {
             console.error('Error searching for clients:', error);
@@ -622,10 +692,42 @@ ob_start();
           });
       });
       
+      // Add keyboard navigation
+      toDetailsField.addEventListener('keydown', function(e) {
+        // Only process if suggestions are visible
+        if (clientSuggestions.style.display !== 'block') return;
+        
+        switch (e.key) {
+          case 'ArrowDown':
+            e.preventDefault(); // Prevent cursor movement in textarea
+            highlightSuggestion(currentHighlightedIndex + 1);
+            break;
+            
+          case 'ArrowUp':
+            e.preventDefault(); // Prevent cursor movement in textarea
+            highlightSuggestion(currentHighlightedIndex > 0 ? currentHighlightedIndex - 1 : suggestionItems.length - 1);
+            break;
+            
+          case 'Enter':
+            // Only handle Enter if we have a highlighted suggestion
+            if (currentHighlightedIndex >= 0 && currentHighlightedIndex < suggestionItems.length) {
+              e.preventDefault(); // Prevent form submission
+              selectClient(suggestionItems[currentHighlightedIndex]);
+            }
+            break;
+            
+          case 'Escape':
+            clientSuggestions.style.display = 'none';
+            currentHighlightedIndex = -1;
+            break;
+        }
+      });
+      
       // Hide suggestions when clicking outside
       document.addEventListener('click', function(event) {
         if (!toDetailsField.contains(event.target) && !clientSuggestions.contains(event.target)) {
           clientSuggestions.style.display = 'none';
+          currentHighlightedIndex = -1;
         }
       });
     }
@@ -1353,6 +1455,29 @@ $pageTitle = 'Create Quotation';
 $extraStyles = <<<EOT
 <link href="/Document_Management_System/assets/css/document-create_form.css" rel="stylesheet">
 <style>
+  /* Custom styles for the document */
+  .bg-dark-navy {
+    background-color: #102C54;
+  }
+  
+  .text-dark-navy {
+    color: #102C54;
+  }
+  
+  /* Client suggestion styles */
+  .client-suggestion-item:hover {
+    background-color: #f8f9fa;
+  }
+  
+  .highlighted-suggestion {
+    background-color: #e9ecef !important;
+  }
+  
+  .client-suggestion-item strong {
+    font-weight: bold;
+    color: #0d6efd;
+  }
+  
   /* Additional styles for client suggestions */
   #client-suggestions {
     margin-top: 5px;
