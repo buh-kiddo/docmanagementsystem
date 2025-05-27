@@ -2,7 +2,7 @@
 $pageTitle = 'Project Information - Document Management System';
 
 // Get document type from URL
-$documentType = isset($_GET['document_type']) ? $_GET['document_type'] : null;
+$documentType = isset($_GET['type']) ? $_GET['type'] : null;
 $isWalkIn = isset($_GET['is_walk_in']) ? $_GET['is_walk_in'] : false;
 $walkInName = isset($_GET['walk_in_name']) ? $_GET['walk_in_name'] : '';
 $shippingAddress = isset($_GET['shipping_address']) ? $_GET['shipping_address'] : '';
@@ -28,7 +28,9 @@ ob_start();
                 <div class="card-body">
                     <form action="/Document_Management_System/documents/create.php" method="post">
                         <!-- Hidden fields to pass along -->
-                        <input type="hidden" name="document_type" value="<?= htmlspecialchars($documentType) ?>">
+                        <input type="hidden" name="type" value="<?= htmlspecialchars($documentType) ?>">
+                        <!-- This field is needed for the create.php controller to process the form correctly -->
+                        <input type="hidden" name="create_document" value="1">
                         <?php if ($isWalkIn): ?>
                             <input type="hidden" name="is_walk_in" value="1">
                             <input type="hidden" name="walk_in_name" value="<?= htmlspecialchars($walkInName) ?>">

@@ -81,42 +81,39 @@ ob_start();
       </div>
 
       <div class="row mt-5">
-        <!-- Bill To section -->
+        <!-- Transaction Details section -->
         <div class="col-md-6">
           <div class="card mb-2 border-0 shadow-sm" style="border-radius: 5px;">
-            <div class="card-header bg-light border-0 mb-4">
-              <input type="text" class="form-control-plaintext fw-bold" name="bill_to_heading" value="Bill To:" style="background: transparent; border: none; outline: none; font-size: 1.25rem; padding: 0;">
+            <div class="card-header bg-light border-0">
+              <input type="text" class="form-control-plaintext fw-bold" name="transaction_details_label" value="Transaction Details" style="font-size: 1.25rem; padding: 0;">
             </div>
             <div class="card-body">
-              <div class="position-relative">
-                <textarea class="form-control" id="to_details" name="to_details" rows="2" placeholder="Start typing to see clients suggestions..." required><?= htmlspecialchars($_GET['walk_in_name'] ?? $_POST['walk_in_name'] ?? '') ?></textarea>
-                <div id="client-suggestions" cSlass="position-absolute w-100" style="z-index: 9999; display: none; max-height: 250px; overflow-y: auto; background-color: white; border: 1px solid #ddd; box-shadow: 0 4px 8px rgba(0,0,0,0.1); top: 100%;"></div>
+              <div class="row mb-3">
+                <div class="col-md-12">
+                  <input type="text" class="form-control-plaintext" name="bill_to_heading" value="Bill To:" style="padding: 0;">
+                  <div class="position-relative">
+                    <textarea class="form-control" id="to_details" name="to_details" rows="2" placeholder="Start typing to see clients suggestions..." required><?= htmlspecialchars($_GET['walk_in_name'] ?? $_POST['walk_in_name'] ?? '') ?></textarea>
+                    <div id="client-suggestions" class="position-absolute w-100" style="z-index: 9999; display: none; max-height: 250px; overflow-y: auto; background-color: white; border: 1px solid #ddd; box-shadow: 0 4px 8px rgba(0,0,0,0.1); top: 100%;"></div>
+                  </div>
+                  <input type="hidden" name="client_id" id="client_id" value="-1">
+                </div>
               </div>
-              <input type="hidden" name="client_id" id="client_id" value="-1">
             </div>
           </div>
           
           <!-- From and Shipping Address sections -->
-          <div class="row mt-4 g-1">
+          <div class="row mb-3">
             <!-- From section -->
-            <div class="col-6">
-              <div class="card mb-2 border-0 shadow-sm" style="border-radius: 5px;">
-                <div class="card-body py-1 px-2">
-                  <input type="text" class="form-control-plaintext text-muted fw-bold" name="from_label" value="From" style="padding: 0; margin-bottom: 1rem;">
-                  <textarea class="form-control" rows="1" placeholder="Your Company info..." name="from_details"><?= htmlspecialchars($company['name'] ?? 'Company Name') ?></textarea>
-                  <input type="hidden" id="company_name" value="<?= htmlspecialchars($company['name'] ?? '')?>" readonly>
-                </div>
-              </div>
+            <div class="col-md-6">
+              <input type="text" class="form-control-plaintext" name="from_label" value="From" style="padding: 0;">
+              <textarea class="form-control" rows="1" placeholder="Your Company info..." name="from_details"><?= htmlspecialchars($company['name'] ?? 'Company Name') ?></textarea>
+              <input type="hidden" id="company_name" value="<?= htmlspecialchars($company['name'] ?? '')?>" readonly>
             </div>
             
             <!-- Shipping Address -->
-            <div class="col-6">
-              <div class="card mb-2 border-0 shadow-sm" style="border-radius: 5px;">
-                <div class="card-body py-1 px-2">
-                  <input type="text" class="form-control-plaintext text-muted fw-bold" name="shipping_address_label" value="Shipping Address" style="padding: 0; margin-bottom: 1rem;">
-                  <textarea class="form-control" rows="1" placeholder="Enter shipping address..." name="ship_to_details"><?= htmlspecialchars($shippingAddress) ?></textarea>
-                </div>
-              </div>
+            <div class="col-md-6">
+              <input type="text" class="form-control-plaintext" name="shipping_address_label" value="Shipping Address" style="padding: 0;">
+              <textarea class="form-control" rows="1" placeholder="Enter shipping address..." name="ship_to_details"><?= htmlspecialchars($shippingAddress) ?></textarea>
             </div>
           </div>
         </div>
@@ -144,17 +141,9 @@ ob_start();
               </div>
 
               <div class="row mb-3">
-                <div class="col-md-12">
+                <div class="col-md-6">
                   <input type="text" class="form-control-plaintext" name="reference_label" value="Reference" style="padding: 0;">
                   <input type="text" class="form-control" id="reference" name="reference" placeholder="Reference number or PO number">
-                </div>
-              </div>
-
-              <div class="row mb-3">
-
-                <div class="col-md-6">
-                  <input type="text" class="form-control-plaintext" name="delivery_date_label" value="Delivery Date" style="padding: 0;">
-                  <input type="date" class="form-control" id="due_date" name="due_date" value="<?= date('Y-m-d', strtotime('+7 days')) ?>" required>
                 </div>
 
                 <div class="col-md-6">
@@ -162,6 +151,9 @@ ob_start();
                   <?php
                   // Try to get the username from different possible session variables
                   $prepared_by = '';
+                  $second_name = '';
+                  
+                  // First name
                   if (!empty($_SESSION['user_name'])) {
                     $prepared_by = $_SESSION['user_name'];
                   } elseif (!empty($_SESSION['username'])) {
@@ -174,8 +166,25 @@ ob_start();
                     // Default to a system value if no session variable is found
                     $prepared_by = 'System Administrator';
                   }
+                  
+                  // Second name - using a different approach to get a second name
+                  if (!empty($_SESSION['user_lastname'])) {
+                    $second_name = $_SESSION['user_lastname'];
+                  } elseif (!empty($_SESSION['lastname'])) {
+                    $second_name = $_SESSION['lastname'];
+                  } elseif (!empty($_SESSION['last_name'])) {
+                    $second_name = $_SESSION['last_name'];
+                  } elseif (!empty($_SESSION['user']['lastname'])) {
+                    $second_name = $_SESSION['user']['lastname'];
+                  } else {
+                    // If no last name is found, use a default or leave empty
+                    $second_name = 'Manager';
+                  }
+                  
+                  // Combine the names with a space between them
+                  $full_name = $prepared_by . ' ' . $second_name;
                   ?>
-                  <input type="text" class="form-control" id="prepared_by" name="prepared_by" value="<?= htmlspecialchars($prepared_by) ?>">
+                  <input type="text" class="form-control" id="prepared_by" name="prepared_by" value="<?= htmlspecialchars($full_name) ?>">
                 </div>
               </div>
             </div>

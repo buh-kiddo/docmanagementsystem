@@ -106,20 +106,42 @@ require_once __DIR__ . '/../../includes/Auth.php';
                                 <a class="nav-link document-type-link" href="#" data-bs-toggle="collapse" data-bs-target="#docTypeSubmenu<?= $type['id'] ?>" aria-expanded="<?= isset($_GET['document_type']) && $_GET['document_type'] == $type['id'] ? 'true' : 'false' ?>">
                                     <i class="fas fa-file-alt"></i> <?= htmlspecialchars($type['name']) ?>
                                 </a>
-                                <div class="collapse <?= isset($_GET['document_type']) && $_GET['document_type'] == $type['id'] ? 'show' : '' ?>" id="docTypeSubmenu<?= $type['id'] ?>">
+                                <?php
+                                // Convert document type name to URL-friendly string if not already done
+                                if (!isset($typeSlug)) {
+                                    $typeSlug = strtolower(str_replace(' ', '_', $type['name']));
+                                }
+                                ?>
+                                <div class="collapse <?= (isset($_GET['type']) && $_GET['type'] == $typeSlug) || (isset($_GET['document_type']) && $_GET['document_type'] == $type['id']) ? 'show' : '' ?>" id="docTypeSubmenu<?= $type['id'] ?>">
                                     <ul class="nav flex-column pl-3">
                                         <li class="nav-item ms-3">
-                                            <a class="nav-link <?= isset($_GET['document_type']) && $_GET['document_type'] == $type['id'] && $_SERVER['PHP_SELF'] !== '/Document_Management_System/documents/create.php' ? 'active' : '' ?>" href="/Document_Management_System/documents/index.php?document_type=<?= $type['id'] ?>">
+                                            <?php
+                                            // Convert document type name to URL-friendly string if not already done
+                                            if (!isset($typeSlug)) {
+                                                $typeSlug = strtolower(str_replace(' ', '_', $type['name']));
+                                            }
+                                            ?>
+                                            <a class="nav-link <?= isset($_GET['type']) && $_GET['type'] == $typeSlug && $_SERVER['PHP_SELF'] !== '/Document_Management_System/documents/create.php' ? 'active' : '' ?>" href="/Document_Management_System/documents/index.php?type=<?= $typeSlug ?>">
                                                 <i class="fas fa-eye"></i> View Documents
                                             </a>
                                         </li>
                                         <li class="nav-item ms-3">
-                                            <a class="nav-link <?= isset($_GET['document_type']) && $_GET['document_type'] == $type['id'] && $_SERVER['PHP_SELF'] === '/Document_Management_System/documents/create.php' ? 'active' : '' ?>" href="/Document_Management_System/documents/project_info.php?document_type=<?= $type['id'] ?>&skip_type_selection=1">
+                                            <?php
+                                            // Convert document type name to URL-friendly string
+                                            $typeSlug = strtolower(str_replace(' ', '_', $type['name']));
+                                            ?>
+                                            <a class="nav-link <?= isset($_GET['type']) && $_GET['type'] == $typeSlug && $_SERVER['PHP_SELF'] === '/Document_Management_System/documents/create.php' ? 'active' : '' ?>" href="/Document_Management_System/documents/project_info.php?type=<?= $typeSlug ?>&skip_type_selection=1">
                                                 <i class="fas fa-plus-circle"></i> Create New
                                             </a>
                                         </li>
                                         <li class="nav-item ms-3">
-                                            <a class="nav-link" href="/Document_Management_System/documents/delete_list.php?document_type=<?= $type['id'] ?>">
+                                            <?php
+                                            // Convert document type name to URL-friendly string if not already done
+                                            if (!isset($typeSlug)) {
+                                                $typeSlug = strtolower(str_replace(' ', '_', $type['name']));
+                                            }
+                                            ?>
+                                            <a class="nav-link" href="/Document_Management_System/documents/delete_list.php?type=<?= $typeSlug ?>">
                                                 <i class="fas fa-trash-alt"></i> Delete Document
                                             </a>
                                         </li>

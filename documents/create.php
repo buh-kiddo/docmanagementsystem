@@ -10,6 +10,7 @@ session_start();
 // Include required files
 require_once __DIR__ . '/../controllers/DocumentController.php';
 require_once __DIR__ . '/../includes/Auth.php';
+require_once __DIR__ . '/../models/DocumentType.php';
 
 // Check if user is logged in
 Auth::requireLogin();
@@ -22,18 +23,73 @@ if (isset($_GET['shipping_address']) && !empty($_GET['shipping_address'])) {
 // Create controller instance
 $documentController = new DocumentController();
 
+// Helper function to convert string type to type ID
+function getDocumentTypeId($typeString) {
+    // Convert to lowercase for case-insensitive comparison
+    $typeString = strtolower($typeString);
+    
+    // Map of document type strings to IDs
+    $typeMap = [
+        'quotation' => 1,
+        'purchase_order' => 2,
+        'purchase-order' => 2,
+        'po' => 2,
+        'lpo' => 2,
+        'invoice' => 3,
+        'receipt' => 4
+    ];
+    
+    // If it's already a numeric ID, return it
+    if (is_numeric($typeString)) {
+        return (int)$typeString;
+    }
+    
+    // Return the mapped ID or null if not found
+    return $typeMap[$typeString] ?? null;
+}
+
 // Check if form is submitted with document data (from the document form)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_document'])) {
-    // Process document creation
-    $documentController->store();
+    // Check if we're coming from the project_info.php form
+    if (isset($_POST['type']) || isset($_POST['document_type'])) {
+        // Get document type from either the old or new parameter name
+        $documentType = isset($_POST['type']) ? $_POST['type'] : $_POST['document_type'];
+        
+        // Convert string type to type ID if needed
+        $documentTypeId = getDocumentTypeId($documentType);
+        
+        if ($documentTypeId) {
+            // Add the document type to the URL for better user experience
+            $typeSlug = $documentType;
+            if (is_numeric($documentType)) {
+                // If it's a numeric ID, convert it to a slug
+                $documentTypeModel = new DocumentType();
+                $typeDetails = $documentTypeModel->getType($documentTypeId);
+                if ($typeDetails) {
+                    $typeSlug = strtolower(str_replace(' ', '_', $typeDetails['name']));
+                }
+            }
+            
+            // Redirect to the create page with the type in the URL
+            header("Location: /Document_Management_System/documents/create.php?type={$typeSlug}");
+            exit;
+        } else {
+            // Invalid document type
+            $_SESSION['flash']['error'] = 'Invalid document type specified';
+            header('Location: /Document_Management_System/documents/select_type.php');
+            exit;
+        }
+    } else {
+        // Process document creation for form submission
+        $documentController->store();
+    }
 } 
 // Check if form is submitted with project info (from the project_info.php form)
-else if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['document_type']) || isset($_POST['document_type_id'])) {
-    // Get document type ID
-    $documentTypeId = $_POST['document_type_id'] ?? $_POST['document_type'] ?? null;
-    
+else if ($_SERVER['REQUEST_METHOD'] === 'POST' && (isset($_POST['document_type']) || isset($_POST['type']))) {
+    // Get document type from either the old or new parameter name
+    $documentType = isset($_POST['type']) ? $_POST['type'] : $_POST['document_type'];
     // Store project info in session if provided
-    if (!isset($_POST['skip_project_info']) && isset($_POST['project_reference'])) {
+    if (!isset($_POST['skip_project_info'])) {
         $_SESSION['project_info'] = [
             'reference' => $_POST['project_reference'] ?? '',
             'project' => $_POST['project_name'] ?? '',
@@ -41,16 +97,45 @@ else if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['document_type'])
         ];
     }
     
-    // Show document creation form using the unified approach
-    echo $documentController->create($documentTypeId);
+    // Convert string type to type ID if needed
+    $documentTypeId = getDocumentTypeId($documentType);
+    
+    if ($documentTypeId) {
+        // Add the document type to the URL for better user experience
+        $typeSlug = $documentType;
+        if (is_numeric($documentType)) {
+            // If it's a numeric ID, convert it to a slug
+            $documentTypeModel = new DocumentType();
+            $typeDetails = $documentTypeModel->getType($documentTypeId);
+            if ($typeDetails) {
+                $typeSlug = strtolower(str_replace(' ', '_', $typeDetails['name']));
+            }
+        }
+        
+        // Redirect to the create page with the type in the URL
+        header("Location: /Document_Management_System/documents/create.php?type={$typeSlug}");
+        exit;
+    } else {
+        // Invalid document type
+        $_SESSION['flash']['error'] = 'Invalid document type specified';
+        header('Location: /Document_Management_System/documents/select_type.php');
+        exit;
+    }
 } 
 // Direct access to create.php with GET parameters
-else if ($_SERVER['REQUEST_METHOD'] === 'GET' && (isset($_GET['type']) || isset($_GET['document_type']))) {
-    // Get document type ID
-    $documentTypeId = $_GET['type'] ?? $_GET['document_type'] ?? null;
+else if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['type'])) {
+    // Convert string type to type ID
+    $documentTypeId = getDocumentTypeId($_GET['type']);
     
-    // Show document creation form using the unified approach
-    echo $documentController->create($documentTypeId);
+    if ($documentTypeId) {
+        // Show document creation form
+        echo $documentController->createDocument($documentTypeId);
+    } else {
+        // Invalid document type
+        $_SESSION['flash']['error'] = 'Invalid document type specified';
+        header('Location: /Document_Management_System/documents/select_type.php');
+        exit;
+    }
 }
 // No parameters provided, redirect to select_type.php
 else {

@@ -23,10 +23,14 @@ ob_start();
                         <!-- Document Type Selection -->
                         <div class="mb-4">
                             <label for="document_type" class="form-label">Document Type <span class="text-danger">*</span></label>
-                            <select class="form-select" id="document_type" name="document_type" required>
+                            <select class="form-select" id="document_type" name="type" required>
                                 <option value="">Select a document type...</option>
                                 <?php foreach ($documentTypes as $type): ?>
-                                    <option value="<?= $type['id'] ?>"><?= htmlspecialchars($type['name']) ?></option>
+                                    <?php 
+                                    // Convert document type name to URL-friendly string
+                                    $typeSlug = strtolower(str_replace(' ', '_', $type['name']));
+                                    ?>
+                                    <option value="<?= $typeSlug ?>"><?= htmlspecialchars($type['name']) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
