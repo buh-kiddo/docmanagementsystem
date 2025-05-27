@@ -52,26 +52,12 @@ class DocumentController extends Controller {
         $clients = $this->clientModel->getClientsByCompany($companyId);
         
         // Apply filters
-        $documentType = $filters['document_type'] ?? null;
+        $documentTypeId = $filters['document_type'] ?? null;
         $status = $filters['status'] ?? null;
         $clientId = $filters['client'] ?? null;
         $startDate = $filters['start_date'] ?? null;
         $endDate = $filters['end_date'] ?? null;
         $search = $filters['search'] ?? null;
-        
-        // Convert document type name to ID if it's a string
-        $documentTypeId = null;
-        if ($documentType !== null) {
-            if (is_numeric($documentType)) {
-                $documentTypeId = (int)$documentType;
-            } else {
-                // It's a name (like 'quotation'), so look up the ID
-                $typeInfo = $this->documentTypeModel->getTypeByName(ucfirst($documentType));
-                if ($typeInfo) {
-                    $documentTypeId = $typeInfo['id'];
-                }
-            }
-        }
         
         // Get documents based on filters
         $documents = $this->documentModel->getDocumentsByCompany(
@@ -628,6 +614,10 @@ class DocumentController extends Controller {
             $this->redirect('/documents/index.php');
         }
         
+        // Get document items
+        $items = $this->documentModel->getDocumentItems($id);
+        $document['items'] = $items;
+        
         // Get document types and clients for dropdowns
         $documentTypes = $this->documentTypeModel->getAllTypes();
         $clients = $this->clientModel->getClientsByCompany($document['company_id']);
@@ -641,66 +631,157 @@ class DocumentController extends Controller {
     }
     
     /**
-     * Delete a document and its associated data
-     * 
-     * @param int $id Document ID
+     * Update an existing document
      */
-    public function delete($id) {
+    public function update($id) {
         Auth::requireLogin();
         
-        // Get document data
+        // Debug log file
+        $debugLogFile = __DIR__ . '/../debug_document_update.log';
+        file_put_contents($debugLogFile, "\n\n[" . date('Y-m-d H:i:s') . "] Updating document ID: {$id}\n", FILE_APPEND);
+        
+        // Log the POST data for debugging
+        file_put_contents($debugLogFile, "POST data: " . print_r($_POST, true) . "\n", FILE_APPEND);
+        file_put_contents($debugLogFile, "FILES data: " . print_r($_FILES, true) . "\n", FILE_APPEND);
+        
+        // Get the existing document
         $document = $this->documentModel->getDocument($id);
         
         if (!$document) {
             $this->setFlash('error', 'Document not found');
             $this->redirect('/documents/index.php');
+            return;
         }
         
-        // Check permissions (this is a secondary check, the delete.php file also checks)
-        $currentUserId = Auth::getUserId();
-        $currentCompanyId = Auth::getCompanyId();
-        $hasPermission = false;
-        
-        // Admin can delete any document
-        if (Auth::isAdmin()) {
-            $hasPermission = true;
-        }
-        // User can delete their own documents
-        elseif ($document['user_id'] == $currentUserId) {
-            $hasPermission = true;
-        }
-        // User can delete documents from their company if they have manager role
-        elseif ($document['company_id'] == $currentCompanyId && Auth::hasRole('manager')) {
-            $hasPermission = true;
-        }
-        
-        if (!$hasPermission) {
-            $this->setFlash('error', 'You do not have permission to delete this document');
+        // Check if user has access to edit this document
+        if ($document['company_id'] != Auth::getCompanyId() && !Auth::isAdmin()) {
+            $this->setFlash('error', 'You do not have permission to edit this document');
             $this->redirect('/documents/index.php');
+            return;
         }
         
-        // Delete document items first
+        // Prepare document data for update
+        $documentData = [
+            'title' => $_POST['title'] ?? '',
+            'description' => $_POST['description'] ?? '',
+            'client_id' => $_POST['client_id'] ?? null,
+            // Use issue_date to match the database column name
+            'issue_date' => $_POST['document_date'] ?? date('Y-m-d'),
+            'due_date' => $_POST['valid_until'] ?? null,
+            'status' => $_POST['status'] ?? 'draft',
+            'notes' => $_POST['notes'] ?? '',
+            // Use terms_conditions to match the database column name
+            'terms_conditions' => $_POST['terms_conditions'] ?? '',
+            'subtotal' => str_replace(['KES ', ','], '', $_POST['subtotal'] ?? 0),
+            'discount_amount' => str_replace(['KES ', ','], '', $_POST['discount_amount'] ?? 0),
+            'tax_amount' => str_replace(['KES ', ','], '', $_POST['tax_amount'] ?? 0),
+            'shipping_amount' => str_replace(['KES ', ','], '', $_POST['shipping_amount'] ?? 0),
+            'total_amount' => str_replace(['KES ', ','], '', $_POST['total_amount'] ?? 0),
+        ];
+        
+        // Handle signature image if provided
+        if (isset($_POST['signature_image']) && !empty($_POST['signature_image'])) {
+            $documentData['signature_image'] = $_POST['signature_image'];
+            $documentData['authorized_signature'] = $_POST['authorized_signature'] ?? '';
+        }
+        
+        // Handle logo upload if provided
+        if (isset($_FILES['logo']) && $_FILES['logo']['error'] === UPLOAD_ERR_OK) {
+            $uploadDir = __DIR__ . '/../uploads/documents/';
+            
+            // Create directory if it doesn't exist
+            if (!file_exists($uploadDir)) {
+                mkdir($uploadDir, 0777, true);
+            }
+            
+            // Generate unique filename
+            $fileName = 'logo_' . uniqid() . '_' . basename($_FILES['logo']['name']);
+            $uploadFile = $uploadDir . $fileName;
+            
+            // Check file type
+            $allowedTypes = ['image/jpeg', 'image/png', 'image/gif'];
+            $fileType = $_FILES['logo']['type'];
+            
+            if (!in_array($fileType, $allowedTypes)) {
+                $this->setFlash('error', 'Only JPG, PNG, and GIF images are allowed for logo');
+            } elseif ($_FILES['logo']['size'] > 5000000) { // 5MB limit
+                $this->setFlash('error', 'Logo file size must be less than 5MB');
+            } elseif (move_uploaded_file($_FILES['logo']['tmp_name'], $uploadFile)) {
+                $documentData['logo_path'] = '/Document_Management_System/uploads/documents/' . $fileName;
+            } else {
+                $this->setFlash('error', 'Failed to upload logo');
+            }
+        }
+        
+        // Process line items
+        $items = [];
+        $itemDescriptions = $_POST['item_description'] ?? [];
+        $itemQuantities = $_POST['item_quantity'] ?? [];
+        $itemUnitPrices = $_POST['item_unit_price'] ?? [];
+        $itemAmounts = $_POST['item_amount'] ?? [];
+        $itemTaxRates = $_POST['item_tax_rate'] ?? [];
+        $itemDiscountRates = $_POST['item_discount_rate'] ?? [];
+        
+        // Create debug log
+        $debugLogFile = __DIR__ . '/../debug_document_controller.log';
+        file_put_contents($debugLogFile, "\n\n[" . date('Y-m-d H:i:s') . "] Processing items for document ID: {$id}\n", FILE_APPEND);
+        file_put_contents($debugLogFile, "POST data: " . print_r($_POST, true) . "\n", FILE_APPEND);
+        file_put_contents($debugLogFile, "FILES data: " . print_r($_FILES, true) . "\n", FILE_APPEND);
+        file_put_contents($debugLogFile, "Raw item_description: " . print_r($_POST['item_description'] ?? [], true) . "\n", FILE_APPEND);
+        file_put_contents($debugLogFile, "Raw item_quantity: " . print_r($_POST['item_quantity'] ?? [], true) . "\n", FILE_APPEND);
+        file_put_contents($debugLogFile, "Raw item_unit_price: " . print_r($_POST['item_unit_price'] ?? [], true) . "\n", FILE_APPEND);
+        file_put_contents($debugLogFile, "Raw item_amount: " . print_r($_POST['item_amount'] ?? [], true) . "\n", FILE_APPEND);
+        
+        // Delete existing items first
         $this->documentModel->deleteDocumentItems($id);
         
-        // Delete document approvals
-        if (method_exists($this->documentApprovalModel, 'deleteApprovalsByDocument')) {
-            $this->documentApprovalModel->deleteApprovalsByDocument($id);
+        // Prepare new items
+        for ($i = 0; $i < count($itemDescriptions); $i++) {
+            if (empty($itemDescriptions[$i])) continue;
+            
+            $items[] = [
+                'description' => $itemDescriptions[$i],
+                'quantity' => str_replace(',', '', $itemQuantities[$i]),
+                'unit_price' => str_replace(['KES ', ','], '', $itemUnitPrices[$i]),
+                'tax_rate' => isset($itemTaxRates[$i]) ? str_replace('%', '', $itemTaxRates[$i]) : 0,
+                'discount_rate' => isset($itemDiscountRates[$i]) ? str_replace('%', '', $itemDiscountRates[$i]) : 0,
+                'amount' => str_replace(['KES ', ','], '', $itemAmounts[$i])
+            ];
         }
         
-        // Delete document comments
-        if (method_exists($this->documentCommentModel, 'deleteCommentsByDocument')) {
-            $this->documentCommentModel->deleteCommentsByDocument($id);
-        }
+        file_put_contents($debugLogFile, "Items count: " . count($items) . "\n", FILE_APPEND);
+        file_put_contents($debugLogFile, "Items data: " . print_r($items, true) . "\n", FILE_APPEND);
         
-        // Finally delete the document itself
-        $success = $this->documentModel->delete($id);
+        // Update document in database
+        $success = $this->documentModel->updateWithItems($id, $documentData, $items);
         
         if ($success) {
-            $this->setFlash('success', 'Document deleted successfully');
+            // Generate PDF if needed
+            if (isset($_POST['generate_pdf']) && $_POST['generate_pdf'] === '1') {
+                try {
+                    // Get updated document with items
+                    $updatedDocument = $this->documentModel->getDocument($id);
+                    $updatedItems = $this->documentModel->getDocumentItems($id);
+                    $company = $this->companyModel->getCompany($updatedDocument['company_id']);
+                    $client = $this->clientModel->getClient($updatedDocument['client_id']);
+                    
+                    // Generate PDF
+                    $pdfGenerator = new PDFGenerator($updatedDocument, $company, $client, $updatedItems);
+                    $pdfPath = $pdfGenerator->generatePDF();
+                    
+                    // Update document with PDF path
+                    $this->documentModel->update($id, ['pdf_path' => $pdfPath]);
+                } catch (Exception $e) {
+                    error_log("Error generating PDF: " . $e->getMessage());
+                }
+            }
+            
+            $this->setFlash('success', 'Document updated successfully');
         } else {
-            $this->setFlash('error', 'Failed to delete document');
+            $this->setFlash('error', 'Failed to update document');
         }
         
-        $this->redirect('/documents/index.php');
+        // Redirect to document view
+        $this->redirect("/documents/view.php?id={$id}");
     }
 }

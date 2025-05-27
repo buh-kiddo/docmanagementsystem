@@ -56,7 +56,7 @@
   text-transform: uppercase;
   color: #343a40;
   margin-bottom: 0.5rem;
-  text-align: right;
+  margin-right: 15px;
 }
 
 /* Document Number */

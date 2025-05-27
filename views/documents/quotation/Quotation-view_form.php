@@ -353,6 +353,11 @@
           <div class="mb-3">
             <div class="d-flex flex-column">
               <span class="text-muted fw-bold mb-3 text-center">Authorized Signature:</span>
+              <?php if (!empty($document['signature_image'])): ?>
+                <div class="text-center">
+                  <img src="/Document_Management_System/uploads/signatures/<?= htmlspecialchars($document['signature_image']) ?>" alt="Authorized Signature" class="img-fluid" style="max-height: 60px;">
+                </div>
+              <?php endif; ?>
             </div>
           </div>
         </div>

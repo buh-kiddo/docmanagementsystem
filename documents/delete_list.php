@@ -31,19 +31,6 @@ $documentTypeModel = new DocumentType();
 // Get document type filter
 $documentTypeId = $_GET['document_type'] ?? null;
 
-// Support for 'type' parameter (e.g., 'quotation' instead of ID)
-if (!$documentTypeId && isset($_GET['type'])) {
-    $typeName = ucfirst($_GET['type']);
-    // Convert underscores to spaces (e.g., 'local_purchase_order' to 'Local Purchase Order')
-    $typeName = str_replace('_', ' ', $typeName);
-    
-    // Look up the document type ID by name
-    $typeInfo = $documentTypeModel->getTypeByName($typeName);
-    if ($typeInfo) {
-        $documentTypeId = $typeInfo['id'];
-    }
-}
-
 // Process document deletion if form is submitted
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_document'])) {
     $documentId = $_POST['document_id'] ?? null;

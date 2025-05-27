@@ -12,12 +12,8 @@ require_once __DIR__ . '/../controllers/DocumentController.php';
 require_once __DIR__ . '/../includes/Auth.php';
 require_once __DIR__ . '/../models/Document.php';
 
-// Check if user is logged in
-Auth::requireLogin();
-
-// Get the current user ID and company ID
-$currentUserId = Auth::getUserId();
-$currentCompanyId = Auth::getCompanyId();
+// Check if user is logged in and is admin
+Auth::requireAdmin();
 
 // Check if document ID is provided
 if (!isset($_GET['id']) || empty($_GET['id'])) {
@@ -48,32 +44,6 @@ if (!$document) {
     $_SESSION['flash'] = [
         'type' => 'error',
         'message' => 'Document not found'
-    ];
-    header('Location: /documents/index.php');
-    exit;
-}
-
-// Check if user has permission to delete this document
-$hasPermission = false;
-
-// Admin can delete any document
-if (Auth::isAdmin()) {
-    $hasPermission = true;
-}
-// User can delete their own documents
-elseif ($document['user_id'] == $currentUserId) {
-    $hasPermission = true;
-}
-// User can delete documents from their company if they have manager role
-elseif ($document['company_id'] == $currentCompanyId && Auth::hasRole('manager')) {
-    $hasPermission = true;
-}
-
-// Redirect if user doesn't have permission
-if (!$hasPermission) {
-    $_SESSION['flash'] = [
-        'type' => 'error',
-        'message' => 'You do not have permission to delete this document'
     ];
     header('Location: /documents/index.php');
     exit;

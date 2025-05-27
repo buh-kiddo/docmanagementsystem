@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Quotation Debugging Results</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        h1 { color: #333; }
+        h2 { color: #555; margin-top: 30px; }
+        h3 { color: #666; }
+        table { border-collapse: collapse; width: 100%; margin-bottom: 20px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #f2f2f2; }
+        .error { color: red; font-weight: bold; }
+        .success { color: green; font-weight: bold; }
+        .warning { color: orange; font-weight: bold; }
+        pre { background-color: #f5f5f5; padding: 10px; overflow: auto; }
+    </style>
+</head>
+<body>
+    <h1>Quotation Debugging Tool</h1>
+    <p>This page will help identify issues with quotation form submission and document creation.</p>
+<h2>Database Structure</h2>
+Checking table structure for: documents<br>
+Fields in documents: id, document_number, document_type_id, direction, company_id, client_id, user_id, document_request_id, title, description, issue_date, due_date, subtotal, tax_amount, discount_amount, shipping_amount, total_amount, status, notes, terms_conditions, signature_image, authorized_signature, pdf_path, created_at, updated_at<br>
+<h3>Checking for document_items table</h3>
+document_items table exists<br>
+Checking table structure for: document_items<br>
+Fields in document_items: id, document_id, description, quantity, unit_price, tax_rate, discount_rate, amount, created_at, updated_at<br>
+<h2>Document Number Generation</h2>
+Testing document number generation:<br>
+Generated Quotation number: QUO-280525-002<br>
+Document number format is correct<br>
+<h2>Form Structure</h2>
+Checking form fields in Quotation-create_form.php:<br>
+Form method: post<br>
+Form action: /Document_Management_System/documents/create.php<br>
+create_document field found<br>
+document_type field found<br>
+Submit button found with name: create_document<br>
+<h2>Create.php Logic</h2>
+Checking create.php logic:<br>
+POST method check found<br>
+create_document check found<br>
+store() method call found<br>
+<h2>Document Creation Test</h2>
+Testing document creation with minimal data:<br>
+Testing document number generation:<br>
+Generated Quotation number: QUO-280525-002<br>
+Document number format is correct<br>
+Document data: Array
+(
+    [document_number] => QUO-280525-002
+    [document_type_id] => 1
+    [company_id] => 1
+    [client_id] => 1
+    [user_id] => 1
+    [title] => Test Quotation
+    [document_date] => 2025-05-28
+    [valid_until] => 2025-06-27
+    [status] => draft
+    [subtotal] => 100
+    [discount_amount] => 0
+    [tax_amount] => 0
+    [shipping_amount] => 0
+    [total_amount] => 100
+    [notes] => Test notes
+    [terms] => Test terms
+)
+<br>
+Items data: Array
+(
+    [0] => Array
+        (
+            [description] => Test Item
+            [quantity] => 1
+            [unit_price] => 100
+            [tax_rate] => 0
+            [discount_rate] => 0
+            [amount] => 100
+        )
+
+)
+<br>
+SUCCESS: Document created with ID: 23<br>
+<h2>Debug Log</h2>
+<p>A detailed debug log has been created at: C:\xampp\htdocs\Document_Management_System/debug_quotation_detailed.log</p>
+<p>Check the Apache error log for additional PHP errors.</p>
+<h2>Actions</h2>
+<p><a href='/Document_Management_System/documents/create.php?type=quotation' class='btn btn-primary'>Try Creating a Quotation</a></p>
+</body>
+</html>

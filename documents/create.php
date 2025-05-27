@@ -48,8 +48,15 @@ function getDocumentTypeId($typeString) {
     return $typeMap[$typeString] ?? null;
 }
 
+// Debug log file
+$debugLogFile = __DIR__ . '/../debug_form_submission.log';
+file_put_contents($debugLogFile, "\n\n[" . date('Y-m-d H:i:s') . "] Form submission detected\n", FILE_APPEND);
+file_put_contents($debugLogFile, "REQUEST_METHOD: {$_SERVER['REQUEST_METHOD']}\n", FILE_APPEND);
+file_put_contents($debugLogFile, "POST data: " . print_r($_POST, true) . "\n", FILE_APPEND);
+
 // Check if form is submitted with document data (from the document form)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_document'])) {
+    file_put_contents($debugLogFile, "create_document is set, proceeding with form processing\n", FILE_APPEND);
     // Check if we're coming from the project_info.php form
     if (isset($_POST['type']) || isset($_POST['document_type'])) {
         // Get document type from either the old or new parameter name

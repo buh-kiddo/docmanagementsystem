@@ -77,6 +77,19 @@ class Document extends Model {
     }
     
     /**
+     * Delete all line items for a document
+     * 
+     * @param int $documentId The document ID
+     * @return bool Success or failure
+     */
+    public function deleteDocumentItems($documentId) {
+        $query = "DELETE FROM document_items WHERE document_id = ?";
+        $stmt = $this->db->prepare($query);
+        $stmt->bind_param("i", $documentId);
+        return $stmt->execute();
+    }
+    
+    /**
      * Get document type information by ID
      * 
      * @param int $documentTypeId The document type ID
@@ -105,6 +118,12 @@ class Document extends Model {
      * @return bool Success or failure
      */
     public function updateWithItems($documentId, $documentData, $items) {
+        // Debug log file
+        $debugLogFile = __DIR__ . '/../debug_document_update_model.log';
+        file_put_contents($debugLogFile, "\n\n[" . date('Y-m-d H:i:s') . "] Updating document ID: {$documentId}\n", FILE_APPEND);
+        file_put_contents($debugLogFile, "Document data: " . print_r($documentData, true) . "\n", FILE_APPEND);
+        file_put_contents($debugLogFile, "Items data: " . print_r($items, true) . "\n", FILE_APPEND);
+        
         try {
             // Start transaction
             $this->db->begin_transaction();
@@ -131,8 +150,17 @@ class Document extends Model {
             $updateValues[] = $documentId;
             $types .= 'i';
             
-            $query = "UPDATE documents SET " . implode(', ', $updateFields) . " WHERE id = ?";
+            $query = "UPDATE {$this->table} SET " . implode(', ', $updateFields) . " WHERE id = ?";
+            file_put_contents($debugLogFile, "Update query: {$query}\n", FILE_APPEND);
+            file_put_contents($debugLogFile, "Types: {$types}\n", FILE_APPEND);
+            file_put_contents($debugLogFile, "Values: " . print_r($updateValues, true) . "\n", FILE_APPEND);
+            
             $stmt = $this->db->prepare($query);
+            
+            if (!$stmt) {
+                file_put_contents($debugLogFile, "Prepare statement failed: " . $this->db->error . "\n", FILE_APPEND);
+                throw new Exception("Prepare statement failed: " . $this->db->error);
+            }
             
             // Dynamically bind parameters
             $params = array_merge([$types], $updateValues);
@@ -140,49 +168,69 @@ class Document extends Model {
             foreach ($params as $key => $value) {
                 $bindParams[$key] = &$params[$key];
             }
-            call_user_func_array([$stmt, 'bind_param'], $bindParams);
             
-            $stmt->execute();
-            
-            // Delete existing items
-            $query = "DELETE FROM document_items WHERE document_id = ?";
-            $stmt = $this->db->prepare($query);
-            $stmt->bind_param("i", $documentId);
-            $stmt->execute();
-            
-            // Insert new items
-            if (!empty($items)) {
-                foreach ($items as $item) {
-                    $description = $this->db->real_escape_string($item['description']);
-                    $quantity = floatval($item['quantity']);
-                    $unitPrice = floatval($item['unit_price']);
-                    $taxRate = isset($item['tax_rate']) ? floatval($item['tax_rate']) : 0;
-                    $discountRate = isset($item['discount_rate']) ? floatval($item['discount_rate']) : 0;
-                    $amount = floatval($item['amount']);
-                    
-                    $sql = "INSERT INTO document_items (document_id, description, quantity, unit_price, tax_rate, discount_rate, amount) 
-                           VALUES ($documentId, '$description', $quantity, $unitPrice, $taxRate, $discountRate, $amount)";
-                    
-                    // Execute the query directly
-                    if (!$this->db->query($sql)) {
-                        error_log("Failed to insert item: " . $this->db->error);
-                    }
-                }
+            $bindResult = call_user_func_array([$stmt, 'bind_param'], $bindParams);
+            if (!$bindResult) {
+                file_put_contents($debugLogFile, "Bind parameters failed: " . $stmt->error . "\n", FILE_APPEND);
+                throw new Exception("Bind parameters failed: " . $stmt->error);
             }
             
-            // Commit transaction
-            $this->db->commit();
+            $executeResult = $stmt->execute();
+            if (!$executeResult) {
+                file_put_contents($debugLogFile, "Execute failed: " . $stmt->error . "\n", FILE_APPEND);
+                throw new Exception("Execute failed: " . $stmt->error);
+            }
             
-            return true;
-        } catch (Exception $e) {
-            // Rollback transaction on error
-            $this->db->rollback();
-            
-            // Log the error
-            error_log("Error updating document with items: " . $e->getMessage());
-            
-            return false;
+            file_put_contents($debugLogFile, "Document update successful\n", FILE_APPEND);
+        
+        // Note: We're not deleting document items here because it's already done in the controller
+        file_put_contents($debugLogFile, "Items already deleted in controller, proceeding to insert new items\n", FILE_APPEND);
+        
+        // Insert new items
+        if (!empty($items)) {
+            file_put_contents($debugLogFile, "Inserting " . count($items) . " new items\n", FILE_APPEND);
+            foreach ($items as $index => $item) {
+                $description = $this->db->real_escape_string($item['description']);
+                $quantity = floatval($item['quantity']);
+                $unitPrice = floatval($item['unit_price']);
+                $taxRate = isset($item['tax_rate']) ? floatval($item['tax_rate']) : 0;
+                $discountRate = isset($item['discount_rate']) ? floatval($item['discount_rate']) : 0;
+                $amount = floatval($item['amount']);
+                
+                $sql = "INSERT INTO document_items (document_id, description, quantity, unit_price, tax_rate, discount_rate, amount) 
+                       VALUES ($documentId, '$description', $quantity, $unitPrice, $taxRate, $discountRate, $amount)";
+                
+                file_put_contents($debugLogFile, "Item {$index} SQL: {$sql}\n", FILE_APPEND);
+                
+                // Execute the query directly
+                if (!$this->db->query($sql)) {
+                    file_put_contents($debugLogFile, "Failed to insert item {$index}: " . $this->db->error . "\n", FILE_APPEND);
+                    error_log("Failed to insert item: " . $this->db->error);
+                } else {
+                    file_put_contents($debugLogFile, "Item {$index} inserted successfully\n", FILE_APPEND);
+                }
+            }
+        } else {
+            file_put_contents($debugLogFile, "No items to insert\n", FILE_APPEND);
         }
+        
+        // Commit transaction
+        $this->db->commit();
+        file_put_contents($debugLogFile, "Transaction committed successfully\n", FILE_APPEND);
+        
+        return true;
+    } catch (Exception $e) {
+        // Rollback transaction on error
+        $this->db->rollback();
+        
+        // Log the error
+        $errorMessage = "Error updating document with items: " . $e->getMessage();
+        error_log($errorMessage);
+        file_put_contents($debugLogFile, "ERROR: {$errorMessage}\n", FILE_APPEND);
+        file_put_contents($debugLogFile, "Stack trace: " . $e->getTraceAsString() . "\n", FILE_APPEND);
+        
+        return false;
+    }
     }
     
     /**

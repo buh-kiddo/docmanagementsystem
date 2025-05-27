@@ -614,7 +614,7 @@ function updateHeaderWidths() {
         addLineItemListeners(lastRow);
         
         // Update totals
-        calculateAllTotals();
+        updateTotals();
         
         // Update header widths
         updateHeaderWidths();
@@ -791,7 +791,7 @@ function updateHeaderWidths() {
     document.querySelectorAll('.items-total').forEach(function
       (totalField) {
         const value = parseFloat(totalField.value.replace(/[^0-9.]/g, '')) || 0;
-      lineTotals.push(Value);
+      lineTotals.push(value);
       }
     );
         
