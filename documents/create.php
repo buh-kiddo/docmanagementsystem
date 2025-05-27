@@ -28,9 +28,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_document'])) {
     $documentController->store();
 } 
 // Check if form is submitted with project info (from the project_info.php form)
-else if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['document_type'])) {
+else if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['document_type']) || isset($_POST['document_type_id'])) {
+    // Get document type ID
+    $documentTypeId = $_POST['document_type_id'] ?? $_POST['document_type'] ?? null;
+    
     // Store project info in session if provided
-    if (!isset($_POST['skip_project_info'])) {
+    if (!isset($_POST['skip_project_info']) && isset($_POST['project_reference'])) {
         $_SESSION['project_info'] = [
             'reference' => $_POST['project_reference'] ?? '',
             'project' => $_POST['project_name'] ?? '',
@@ -38,13 +41,16 @@ else if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['document_type'])
         ];
     }
     
-    // Show document creation form
-    echo $documentController->createDocument($_POST['document_type']);
+    // Show document creation form using the unified approach
+    echo $documentController->create($documentTypeId);
 } 
 // Direct access to create.php with GET parameters
-else if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['document_type'])) {
-    // Show document creation form
-    echo $documentController->createDocument($_GET['document_type']);
+else if ($_SERVER['REQUEST_METHOD'] === 'GET' && (isset($_GET['type']) || isset($_GET['document_type']))) {
+    // Get document type ID
+    $documentTypeId = $_GET['type'] ?? $_GET['document_type'] ?? null;
+    
+    // Show document creation form using the unified approach
+    echo $documentController->create($documentTypeId);
 }
 // No parameters provided, redirect to select_type.php
 else {

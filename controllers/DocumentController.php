@@ -144,24 +144,8 @@ class DocumentController extends Controller {
         // Set form action based on document type
         $formAction = "/Document_Management_System/documents/store.php?type={$documentTypeId}";
         
-        // Render the appropriate view based on document type
-        $viewName = '';
-        switch ($documentTypeId) {
-            case 1: // Quotation
-                $viewName = 'documents/create_quotation';
-                break;
-            case 2: // Purchase Order
-                $viewName = 'documents/create_purchase_order';
-                break;
-            case 3: // Invoice
-                $viewName = 'documents/create_invoice';
-                break;
-            case 4: // Receipt
-                $viewName = 'documents/create_receipt';
-                break;
-            default:
-                $viewName = 'documents/create';
-        }
+        // Use the unified document creation view for all document types
+        $viewName = 'documents/create_document';
         
         return $this->render($viewName, [
             'documentType' => $documentType,
