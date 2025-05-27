@@ -3,6 +3,10 @@
 // This template is specifically for creating new Quotations
 // It provides a full-featured form with all fields editable
 
+// Include Auth class to get user information
+require_once __DIR__ . '/../../../includes/Auth.php';
+require_once __DIR__ . '/../../../models/User.php';
+
 // Get shipping address from URL parameters if available
 $shippingAddress = isset($_GET['shipping_address']) ? $_GET['shipping_address'] : '';
 
@@ -33,6 +37,11 @@ ob_start();
 ?>
 
 <div class="container-fluid py-4">
+  <!-- Client suggestions popup that will be positioned absolutely -->
+  <div id="client-suggestions-popup" class="client-suggestions-popup">
+    <div id="client-suggestions" class="client-suggestions-content"></div>
+  </div>
+  
   <!-- Important: enctype="multipart/form-data" is required for file uploads -->
   <form method="post" action="/Document_Management_System/documents/create.php" class="needs-validation" enctype="multipart/form-data" novalidate>
     <!-- Hidden Fields -->
@@ -45,7 +54,14 @@ ob_start();
         <div class="col-md-5">
           <div class="logo-container <?= !empty($company['logo']) ? 'has-logo' : '' ?>" id="logo-container" onclick="document.getElementById('logo-upload').click()" style="padding-left: 0; margin-left: 0; <?= !empty($company['logo']) ? 'border: none; background-color: transparent;' : '' ?>">
             <?php if (!empty($company['logo'])): ?>
-            <img id="logo-preview" src="/Document_Management_System/uploads/companies/<?= htmlspecialchars($company['logo']) ?>" class="img-fluid" style="max-height: 120px; max-width: 100%; object-fit: contain; display: block;" alt="Company Logo">
+            <?php 
+              // Check if the logo file actually exists
+              $logoPath = $_SERVER['DOCUMENT_ROOT'] . '/Document_Management_System/uploads/companies/' . $company['logo'];
+              $logoUrl = file_exists($logoPath) 
+                ? '/Document_Management_System/uploads/companies/' . htmlspecialchars($company['logo'])
+                : '/Document_Management_System/assets/img/default-logo.png'; // Fallback to default logo
+            ?>
+            <img id="logo-preview" src="<?= $logoUrl ?>" class="img-fluid" style="max-height: 120px; max-width: 100%; object-fit: contain; display: block;" alt="Company Logo">
             <div class="placeholder" id="logo-placeholder" style="display: none;">
               <div class="text-muted"><i class="fas fa-plus me-2"></i>Add Your Logo</div>
             </div>
@@ -83,39 +99,36 @@ ob_start();
       <div class="row mt-5">
         <!-- Transaction Details section -->
         <div class="col-md-6">
-          <div class="card mb-1 border-0 shadow-sm" style="border-radius: 5px; position: relative;">
-            <div class="card-header bg-light border-0">
+          <!-- Transaction Details heading -->
+          <div class="row mb-4">
+            <div class="col-md-12">
               <input type="text" class="form-control-plaintext fw-bold" name="transaction_details_label" value="Transaction Details" style="font-size: 1.25rem; padding: 0;">
-            </div>
-            <!-- Client suggestions container with absolute positioning and high z-index -->
-            <div id="client-suggestions-container" style="position: absolute; z-index: 999999; width: 100%; left: 0; top: 0;">
-              <div id="client-suggestions" class="position-absolute w-100" style="display: none; max-height: 200px; overflow-y: auto; background-color: white; border: 1px solid #ddd; border-radius: 4px; box-shadow: 0 8px 16px rgba(0,0,0,0.25);"></div>
-            </div>
-            <div class="card-body">
-              <div class="row mb-1">
-                <div class="col-md-12">
-                  <input type="text" class="form-control-plaintext mb-1" name="bill_to_heading" value="Bill To:" style="padding: 0;">
-                  <div class="position-relative">
-                    <textarea class="form-control" id="to_details" name="to_details" rows="1" placeholder="Start typing to see clients suggestions..." required><?= htmlspecialchars($_GET['walk_in_name'] ?? $_POST['walk_in_name'] ?? '') ?></textarea>
-                  </div>
-                  <input type="hidden" name="client_id" id="client_id" value="-1">
-                </div>
-              </div>
             </div>
           </div>
           
-          <!-- From and Shipping Address sections -->
-          <div class="row mb-3" style="position: relative; z-index: 1;">
+          <!-- Bill To section (full width) -->
+          <div class="row mb-3">
+            <div class="col-md-12">
+              <input type="text" class="form-control-plaintext mt-2 mb-1" name="bill_to_heading" value="Bill To:" style="padding: 0;">
+              <div class="position-relative">
+                <textarea class="form-control" id="to_details" name="to_details" rows="1" placeholder="Start typing to see clients suggestions..." required><?= htmlspecialchars($_GET['walk_in_name'] ?? $_POST['walk_in_name'] ?? '') ?></textarea>
+              </div>
+              <input type="hidden" name="client_id" id="client_id" value="-1">
+            </div>
+          </div>
+          
+          <!-- From and Shipping Address in one row -->
+          <div class="row mb-3">
             <!-- From section -->
             <div class="col-md-6">
-              <input type="text" class="form-control-plaintext mb-1" name="from_label" value="From" style="padding: 0;">
+              <input type="text" class="form-control-plaintext mt-2 mb-1" name="from_label" value="From" style="padding: 0;">
               <textarea class="form-control" rows="1" placeholder="Your Company info..." name="from_details"><?= htmlspecialchars($company['name'] ?? 'Company Name') ?></textarea>
               <input type="hidden" id="company_name" value="<?= htmlspecialchars($company['name'] ?? '')?>" readonly>
             </div>
             
-            <!-- Shipping Address -->
+            <!-- Shipping Address section -->
             <div class="col-md-6">
-              <input type="text" class="form-control-plaintext mb-1" name="shipping_address_label" value="Shipping Address" style="padding: 0;">
+              <input type="text" class="form-control-plaintext mt-2 mb-1" name="shipping_address_label" value="Shipping Address" style="padding: 0;">
               <textarea class="form-control" rows="1" placeholder="Enter shipping address..." name="ship_to_details"><?= htmlspecialchars($shippingAddress) ?></textarea>
             </div>
           </div>
@@ -146,48 +159,38 @@ ob_start();
               <div class="row mb-3">
                 <div class="col-md-6">
                   <input type="text" class="form-control-plaintext mb-1" name="reference_label" value="Reference" style="padding: 0;">
-                  <input type="text" class="form-control" id="reference" name="reference" placeholder="Reference number or PO number">
+                  <input type="text" class="form-control" id="reference" name="reference" placeholder="Ref number or PO box">
                 </div>
 
                 <div class="col-md-6">
                   <input type="text" class="form-control-plaintext mb-1" name="prepared_by_label" value="Prepared By" style="padding: 0;">
                   <?php
-                  // Try to get the username from different possible session variables
+                  // Get the current user's name
                   $prepared_by = '';
-                  $second_name = '';
                   
-                  // First name
-                  if (!empty($_SESSION['user_name'])) {
-                    $prepared_by = $_SESSION['user_name'];
-                  } elseif (!empty($_SESSION['username'])) {
-                    $prepared_by = $_SESSION['username'];
-                  } elseif (!empty($_SESSION['name'])) {
-                    $prepared_by = $_SESSION['name'];
-                  } elseif (!empty($_SESSION['user']['name'])) {
-                    $prepared_by = $_SESSION['user']['name'];
+                  // First check if we can get the username from the session
+                  if (!empty($_SESSION['username'])) {
+                    $username = $_SESSION['username'];
+                    
+                    // Use the username as a fallback
+                    $prepared_by = $username;
+                    
+                    // Special case for known user
+                    if ($username === 'Davis' || $username === 'davis') {
+                      $prepared_by = 'Davis Kivuva';
+                    }
                   } else {
-                    // Default to a system value if no session variable is found
-                    $prepared_by = 'System Administrator';
+                    // If no username in session, try other methods
+                    global $loggedInUser;
+                    
+                    if (isset($loggedInUser) && is_object($loggedInUser)) {
+                      if (isset($loggedInUser->first_name) && isset($loggedInUser->last_name)) {
+                        $prepared_by = $loggedInUser->first_name . ' ' . $loggedInUser->last_name;
+                      }
+                    }
                   }
-                  
-                  // Second name - using a different approach to get a second name
-                  if (!empty($_SESSION['user_lastname'])) {
-                    $second_name = $_SESSION['user_lastname'];
-                  } elseif (!empty($_SESSION['lastname'])) {
-                    $second_name = $_SESSION['lastname'];
-                  } elseif (!empty($_SESSION['last_name'])) {
-                    $second_name = $_SESSION['last_name'];
-                  } elseif (!empty($_SESSION['user']['lastname'])) {
-                    $second_name = $_SESSION['user']['lastname'];
-                  } else {
-                    // If no last name is found, use a default or leave empty
-                    $second_name = 'Manager';
-                  }
-                  
-                  // Combine the names with a space between them
-                  $full_name = $prepared_by . ' ' . $second_name;
                   ?>
-                  <input type="text" class="form-control" id="prepared_by" name="prepared_by" value="<?= htmlspecialchars($full_name) ?>">
+                  <input type="text" class="form-control" id="prepared_by" name="prepared_by" value="<?= htmlspecialchars($prepared_by) ?>">
                 </div>
               </div>
             </div>
@@ -519,11 +522,11 @@ ob_start();
   function setupClientSuggestions() {
     const toDetailsField = document.getElementById('to_details');
     const clientSuggestions = document.getElementById('client-suggestions');
-    const clientSuggestionsContainer = document.getElementById('client-suggestions-container');
+    const clientSuggestionsPopup = document.getElementById('client-suggestions-popup');
     let currentHighlightedIndex = -1;
     let suggestionItems = [];
     
-    if (toDetailsField && clientSuggestions && clientSuggestionsContainer) {
+    if (toDetailsField && clientSuggestions && clientSuggestionsPopup) {
       console.log('Found to_details and client-suggestions elements');
       
       // Function to select a client from suggestions
@@ -553,13 +556,47 @@ ob_start();
           console.log('Auto-populated shipping address with:', address);
         }
         
-        // Hide the suggestions
-        clientSuggestions.style.display = 'none';
+        // Hide the suggestions popup - force immediate hiding
+        clientSuggestionsPopup.style.display = 'none';
+        document.body.classList.remove('suggestions-open');
         currentHighlightedIndex = -1;
         
         // Focus back on the textarea
         toDetailsField.focus();
+        
+        // Also call the hide function for completeness
+        setTimeout(hideClientSuggestions, 0);
       }
+      
+      // Function to show client suggestions popup
+      function showClientSuggestions() {
+        // Position the popup relative to the Bill To field
+        const rect = toDetailsField.getBoundingClientRect();
+        clientSuggestionsPopup.style.position = 'fixed';
+        clientSuggestionsPopup.style.top = (rect.bottom + window.scrollY) + 'px';
+        clientSuggestionsPopup.style.left = (rect.left + window.scrollX) + 'px';
+        clientSuggestionsPopup.style.width = (rect.width * 0.75) + 'px';
+        clientSuggestionsPopup.style.display = 'block';
+        
+        // Make the page sticky
+        document.body.classList.add('suggestions-open');
+      }
+      
+      // Function to hide client suggestions popup
+      function hideClientSuggestions() {
+        clientSuggestionsPopup.style.display = 'none';
+        currentHighlightedIndex = -1;
+        
+        // Remove the sticky class from the body
+        document.body.classList.remove('suggestions-open');
+      }
+      
+      // Update popup position on window resize
+      window.addEventListener('resize', function() {
+        if (clientSuggestionsPopup.style.display === 'block') {
+          showClientSuggestions();
+        }
+      });
       
       // Function to highlight a suggestion
       function highlightSuggestion(index) {
@@ -598,36 +635,13 @@ ob_start();
         return text.replace(regex, '<strong>$1</strong>');
       }
       
-      // Function to position the suggestions dropdown correctly
-      function positionSuggestionsDropdown() {
-        // Get the position of the input field
-        const inputRect = toDetailsField.getBoundingClientRect();
-        const containerRect = clientSuggestionsContainer.parentElement.getBoundingClientRect();
-        
-        // Calculate the top position (relative to the container)
-        const topPosition = inputRect.bottom - containerRect.top + window.scrollY;
-        
-        // Position the suggestions dropdown
-        clientSuggestionsContainer.style.top = topPosition + 'px';
-        clientSuggestions.style.width = inputRect.width + 'px';
-      }
-      
-      // Add input event listener to the to_details field
+      // Add input and focus event listeners to the to_details field
       toDetailsField.addEventListener('input', function() {
         const searchText = this.value.trim();
         console.log('Input event triggered with text:', searchText);
         
-        // Only search if we have at least 1 character
-        if (searchText.length < 1) {
-          clientSuggestions.style.display = 'none';
-          return;
-        }
-        
-        // Position the dropdown correctly
-        positionSuggestionsDropdown();
-        
         // Make AJAX request to search for clients
-        const searchUrl = `/Document_Management_System/clients/search.php?q=${encodeURIComponent(searchText)}`;
+        const searchUrl = `/Document_Management_System/clients/search.php?q=${encodeURIComponent(searchText || '')}`;
         console.log('Fetching from:', searchUrl);
         
         fetch(searchUrl)
@@ -640,26 +654,16 @@ ob_start();
             let clients = Array.isArray(data) ? data : (data.clients || []);
             console.log('Received clients:', clients);
             
-            // Limit to max 6 suggestions
-            clients = clients.slice(0, 6);
-            
             // Clear previous suggestions
             clientSuggestions.innerHTML = '';
             currentHighlightedIndex = -1;
             
-            // Create a container for suggestions
-            const suggestionsContainer = document.createElement('div');
-            suggestionsContainer.style.width = '100%';
-            suggestionsContainer.style.backgroundColor = '#fff';
-            
             if (clients.length === 0) {
               // No clients found - show fallback text
               const noResults = document.createElement('div');
-              noResults.style.padding = '8px 12px';
-              noResults.style.color = '#666';
-              noResults.style.fontStyle = 'italic';
+              noResults.className = 'client-suggestion-empty';
               noResults.textContent = 'No clients found';
-              suggestionsContainer.appendChild(noResults);
+              clientSuggestions.appendChild(noResults);
             } else {
               // Display client suggestions
               console.log('Displaying', clients.length, 'client suggestions');
@@ -668,10 +672,6 @@ ob_start();
               clients.forEach(client => {
                 const item = document.createElement('div');
                 item.className = 'client-suggestion-item';
-                item.style.padding = '8px 12px';
-                item.style.cursor = 'pointer';
-                item.style.borderBottom = '1px solid #eee';
-                item.style.transition = 'background-color 0.2s';
                 
                 item.setAttribute('data-id', client.id);
                 item.setAttribute('data-name', client.name);
@@ -679,13 +679,13 @@ ob_start();
                 item.setAttribute('data-email', client.email || '');
                 item.setAttribute('data-phone', client.phone || '');
                 
-                // Highlight the matching text
+                // Just show the client name without extra details
                 item.innerHTML = highlightMatch(client.name, searchText);
                 
                 // Add hover effect
                 item.addEventListener('mouseenter', function() {
                   // Find index of this item
-                  const index = Array.from(suggestionsContainer.children).indexOf(this);
+                  const index = Array.from(clientSuggestions.children).indexOf(this);
                   highlightSuggestion(index);
                 });
                 
@@ -694,83 +694,71 @@ ob_start();
                   selectClient(this);
                 });
                 
-                suggestionsContainer.appendChild(item);
+                clientSuggestions.appendChild(item);
               });
             }
-            
-            // Add the suggestions to the DOM
-            clientSuggestions.appendChild(suggestionsContainer);
             
             // Update the suggestion items array
             suggestionItems = Array.from(clientSuggestions.querySelectorAll('.client-suggestion-item'));
             
-            // Show the suggestions
-            clientSuggestions.style.display = 'block';
+            // Only show suggestions if we have results and the field has content
+            if (clients.length > 0 && searchText.length > 0) {
+              showClientSuggestions();
+            } else {
+              hideClientSuggestions();
+            }
           })
           .catch(error => {
             console.error('Error searching for clients:', error);
-            clientSuggestions.style.display = 'none';
+            hideClientSuggestions();
           });
       });
       
-      // Add keyboard navigation
+      // Show suggestions on focus if field has content
+      toDetailsField.addEventListener('focus', function() {
+        const searchText = this.value.trim();
+        if (searchText.length > 0) {
+          // Trigger the input event to show suggestions
+          this.dispatchEvent(new Event('input'));
+        }
+      });
+      
+      // Add keyboard navigation for the field
       toDetailsField.addEventListener('keydown', function(e) {
-        // Only process if suggestions are visible
-        if (clientSuggestions.style.display !== 'block') return;
-        
         switch (e.key) {
           case 'ArrowDown':
-            e.preventDefault(); // Prevent cursor movement in textarea
+            e.preventDefault();
             highlightSuggestion(currentHighlightedIndex + 1);
             break;
             
           case 'ArrowUp':
-            e.preventDefault(); // Prevent cursor movement in textarea
+            e.preventDefault();
             highlightSuggestion(currentHighlightedIndex > 0 ? currentHighlightedIndex - 1 : suggestionItems.length - 1);
             break;
             
           case 'Enter':
-            // Only handle Enter if we have a highlighted suggestion
             if (currentHighlightedIndex >= 0 && currentHighlightedIndex < suggestionItems.length) {
-              e.preventDefault(); // Prevent form submission
+              e.preventDefault();
               selectClient(suggestionItems[currentHighlightedIndex]);
             }
             break;
             
           case 'Escape':
-            clientSuggestions.style.display = 'none';
-            currentHighlightedIndex = -1;
+            hideClientSuggestions();
             break;
         }
       });
       
       // Hide suggestions when clicking outside
       document.addEventListener('click', function(event) {
-        if (!toDetailsField.contains(event.target) && !clientSuggestions.contains(event.target)) {
-          clientSuggestions.style.display = 'none';
-          currentHighlightedIndex = -1;
+        if (!toDetailsField.contains(event.target) && !clientSuggestionsPopup.contains(event.target)) {
+          hideClientSuggestions();
         }
       });
       
-      // Reposition dropdown on window resize
-      window.addEventListener('resize', function() {
-        if (clientSuggestions.style.display === 'block') {
-          positionSuggestionsDropdown();
-        }
-      });
-      
-      // Reposition dropdown on scroll
-      window.addEventListener('scroll', function() {
-        if (clientSuggestions.style.display === 'block') {
-          positionSuggestionsDropdown();
-        }
-      }, true);
-      
-      // Focus event to reposition dropdown
-      toDetailsField.addEventListener('focus', function() {
-        if (this.value.trim().length >= 1) {
-          positionSuggestionsDropdown();
-        }
+      // Prevent the popup from closing when clicking inside it
+      clientSuggestionsPopup.addEventListener('click', function(event) {
+        event.stopPropagation();
       });
     }
   }
@@ -1496,65 +1484,6 @@ $pageTitle = 'Create Quotation';
 // Define extra styles for the form
 $extraStyles = <<<EOT
 <link href="/Document_Management_System/assets/css/document-create_form.css" rel="stylesheet">
-<style>
-  /* Custom styles for the document */
-  .bg-dark-navy {
-    background-color: #102C54;
-  }
-  
-  .text-dark-navy {
-    color: #102C54;
-  }
-  
-  /* Client suggestion styles */
-  .client-suggestion-item:hover {
-    background-color: #f8f9fa;
-  }
-  
-  .highlighted-suggestion {
-    background-color: #e9ecef !important;
-  }
-  
-  .client-suggestion-item strong {
-    font-weight: bold;
-    color: #0d6efd;
-  }
-  
-  /* Fix for dropdown overlay issues */
-  .position-relative {
-    position: relative !important;
-  }
-  
-  #client-suggestions {
-    position: absolute !important;
-    z-index: 99999 !important;
-    box-shadow: 0 8px 16px rgba(0,0,0,0.2) !important;
-  }
-  
-  /* Additional styles for client suggestions */
-  #client-suggestions {
-    margin-top: 5px;
-  }
-  
-  #client-suggestions div {
-    width: 100%;
-    border-collapse: collapse;
-  }
-  
-  #client-suggestions div {
-    display: block;
-    width: 100%;
-    padding: 8px 12px;
-  }
-  
-  #client-suggestions div:hover {
-    background-color: #f8f9fa;
-  }
-  
-  #client-suggestions div {
-    padding: 0;
-  }
-</style>
 EOT;
 
 // Include the main layout with header and sidebar

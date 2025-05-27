@@ -141,6 +141,150 @@
   background-color: #f0f0f0;
 }
 
+* Custom styles for the document */
+  .bg-dark-navy {
+    background-color: #102C54;
+  }
+  
+  .text-dark-navy {
+    color: #102C54;
+  }
+  
+  /* Client suggestion styles */
+  .client-suggestions-popup {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    width: 75%;
+    background-color: white;
+    border-radius: 0 0 8px 8px;
+    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
+    z-index: 99999;
+    margin-top: 2px;
+    animation: fadeIn 0.2s ease-out;
+    pointer-events: auto;
+  }
+  
+  .position-relative {
+    position: relative;
+    z-index: 99999;
+  }
+  
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  
+  .client-suggestions-content {
+    padding: 12px;
+    overflow-y: auto;
+    max-height: 200px;
+  }
+  
+  .client-search-container {
+    padding: 15px 20px;
+    border-bottom: 1px solid #eee;
+  }
+  
+  .client-search-input {
+    border-radius: 4px;
+    border: 1px solid #ddd;
+    padding: 8px 12px;
+    width: 100%;
+  }
+  
+  .client-search-input:focus {
+    border-color: #102C54;
+    box-shadow: 0 0 0 0.2rem rgba(16, 44, 84, 0.25);
+  }
+  
+  .client-suggestion-item {
+    padding: 12px 16px;
+    margin: 12px;
+    cursor: pointer;
+    display: block;
+    border-bottom: 1px solid #eee;
+    transition: background-color 0.2s;
+    font-size: 0.95rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.5;
+  }
+  
+  .client-info {
+    display: flex;
+    flex-direction: column;
+  }
+  
+  .client-name {
+    font-weight: 500;
+    margin-bottom: 4px;
+  }
+  
+  .client-details {
+    font-size: 0.85rem;
+    color: #666;
+  }
+  
+  .client-suggestion-empty {
+    padding: 16px;
+    margin: 4px 0;
+    text-align: center;
+    color: #666;
+    font-style: italic;
+    font-size: 0.95rem;
+    line-height: 1.5;
+  }
+  
+  .client-suggestion-item {
+    padding: 8px 12px;
+    cursor: pointer;
+    display: block;
+    min-height: 24px;
+    line-height: 1.5;
+    border-bottom: 1px solid #eee;
+    transition: background-color 0.2s;
+  }
+  
+  .client-suggestion-item:hover {
+    background-color: #f8f9fa;
+  }
+  
+  .highlighted-suggestion {
+    background-color: #e9ecef !important;
+  }
+  
+  .client-suggestion-item strong {
+    font-weight: bold;
+    color: #0d6efd;
+  }
+  
+  /* Additional styles for client suggestions */
+  #client-suggestions {
+    margin-top: 5px;
+  }
+  
+  #client-suggestions div {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  
+  #client-suggestions div {
+    display: block;
+    width: 100%;
+    padding: 8px 12px;
+  }
+  
+  #client-suggestions div:hover {
+    background-color: #f8f9fa;
+  }
+  
+  #client-suggestions div {
+    padding: 0;
+  }
+
 .highlight {
   font-weight: bold;
   color: #0d6efd;
@@ -232,4 +376,12 @@
 .view-only-form .document-editor {
   box-shadow: none;
   border: 1px solid #e9ecef;
+}
+
+/* Sticky page when suggestions are open */
+body.suggestions-open {
+  overflow: hidden;
+  position: fixed;
+  width: 100%;
+  height: 100%;
 }
