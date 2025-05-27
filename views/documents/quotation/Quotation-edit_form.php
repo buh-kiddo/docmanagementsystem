@@ -1440,15 +1440,15 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
             unitPriceInput.name = 'item_unit_price[]';
             unitPriceInput.value = '100.00';
             
-            const taxRateInput = document.createElement('input');
-            taxRateInput.type = 'hidden';
-            taxRateInput.name = 'item_tax_rate[]';
-            taxRateInput.value = '0.00';
+            const itemTaxRateInput = document.createElement('input');
+            itemTaxRateInput.type = 'hidden';
+            itemTaxRateInput.name = 'item_tax_rate[]';
+            itemTaxRateInput.value = '0.00';
             
-            const discountRateInput = document.createElement('input');
-            discountRateInput.type = 'hidden';
-            discountRateInput.name = 'item_discount_rate[]';
-            discountRateInput.value = '0.00';
+            const itemDiscountRateInput = document.createElement('input');
+            itemDiscountRateInput.type = 'hidden';
+            itemDiscountRateInput.name = 'item_discount_rate[]';
+            itemDiscountRateInput.value = '0.00';
             
             const amountInput = document.createElement('input');
             amountInput.type = 'hidden';
@@ -1459,8 +1459,8 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
             form.appendChild(descriptionInput);
             form.appendChild(quantityInput);
             form.appendChild(unitPriceInput);
-            form.appendChild(taxRateInput);
-            form.appendChild(discountRateInput);
+            form.appendChild(itemTaxRateInput);
+            form.appendChild(itemDiscountRateInput);
             form.appendChild(amountInput);
           }
           
