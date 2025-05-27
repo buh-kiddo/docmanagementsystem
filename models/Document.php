@@ -435,7 +435,12 @@ class Document extends Model {
         }
         
         // Use the getNextDocumentNumber method to generate the number
-        return $this->getNextDocumentNumber($prefix, $companyId);
+        $documentNumber = $this->getNextDocumentNumber($prefix, $companyId);
+        
+        // Add debug logging
+        error_log("Generated document number: {$documentNumber}");
+        
+        return $documentNumber;
     }
     
     /**
@@ -560,35 +565,56 @@ class Document extends Model {
             $clientId = intval($documentData['client_id']);
             $userId = intval($documentData['user_id']);
             $title = $this->db->real_escape_string($documentData['title']);
-            $description = $this->db->real_escape_string($documentData['description']);
-            $issueDate = $this->db->real_escape_string($documentData['issue_date']);
-            $dueDate = $this->db->real_escape_string($documentData['due_date']);
+            $description = $this->db->real_escape_string($documentData['description'] ?? '');
+            $issueDate = $this->db->real_escape_string($documentData['document_date'] ?? date('Y-m-d'));
+            $dueDate = $this->db->real_escape_string($documentData['valid_until'] ?? null);
             $status = $this->db->real_escape_string($documentData['status']);
             $subtotal = floatval($documentData['subtotal']);
             $discountAmount = floatval($documentData['discount_amount']);
             $taxAmount = floatval($documentData['tax_amount']);
             $shippingAmount = isset($documentData['shipping_amount']) ? floatval($documentData['shipping_amount']) : 0;
             $totalAmount = floatval($documentData['total_amount']);
-            $notes = $this->db->real_escape_string($documentData['notes']);
-            $termsConditions = $this->db->real_escape_string($documentData['terms_conditions']);
+            $notes = $this->db->real_escape_string($documentData['notes'] ?? '');
+            $termsConditions = $this->db->real_escape_string($documentData['terms'] ?? '');
+            
+            // Get signature image if provided
+            $signatureImage = isset($documentData['signature_image']) ? "'" . $this->db->real_escape_string($documentData['signature_image']) . "'" : "NULL";
+            $authorizedSignature = isset($documentData['authorized_signature']) ? "'" . $this->db->real_escape_string($documentData['authorized_signature']) . "'" : "NULL";
             
             // Build the SQL with escaped values
             $sql = "INSERT INTO {$this->table} (document_number, document_type_id, company_id, client_id, user_id, 
-                    title, description, issue_date, due_date, status, subtotal, discount_amount, 
-                    tax_amount, shipping_amount, total_amount, notes, terms_conditions) 
-                    VALUES ('$documentNumber', $documentTypeId, $companyId, $clientId, $userId, 
-                    '$title', '$description', '$issueDate', '$dueDate', '$status', 
-                    $subtotal, $discountAmount, $taxAmount, $shippingAmount, $totalAmount, 
-                    '$notes', '$termsConditions')";
+                title, description, issue_date, due_date, status, subtotal, discount_amount, 
+                tax_amount, shipping_amount, total_amount, notes, terms_conditions, signature_image, authorized_signature) 
+                VALUES ('$documentNumber', $documentTypeId, $companyId, $clientId, $userId, 
+                '$title', '$description', '$issueDate', '$dueDate', '$status', 
+                $subtotal, $discountAmount, $taxAmount, $shippingAmount, $totalAmount, 
+                '$notes', '$termsConditions', $signatureImage, $authorizedSignature)";
             
-            // Log the SQL for debugging
+            // Log the SQL and document data for debugging
             error_log("SQL: " . $sql);
+            error_log("Document number: " . $documentNumber);
+            error_log("Document date fields: issue_date={$issueDate}, due_date={$dueDate}");
             
             // Execute the query directly
             if (!$this->db->query($sql)) {
                 // If document creation failed, roll back the transaction
                 $this->db->rollback();
-                error_log("Document creation failed: " . $this->db->error);
+                $error = $this->db->error;
+                error_log("Document creation failed: " . $error);
+                
+                // Log detailed error information
+                error_log("ERROR DETAILS: SQL Error: {$error}");
+                error_log("ERROR DETAILS: Document Data: " . print_r($documentData, true));
+                error_log("ERROR DETAILS: SQL Query: {$sql}");
+                
+                // Check if there's an issue with column names
+                $result = $this->db->query("DESCRIBE {$this->table}");
+                $columns = [];
+                while ($row = $result->fetch_assoc()) {
+                    $columns[] = $row['Field'];
+                }
+                error_log("ERROR DETAILS: Available columns: " . implode(", ", $columns));
+                
                 return false;
             }
             
@@ -683,19 +709,8 @@ class Document extends Model {
                 }
             }
             
-            // Store items as JSON in the items_json field
+            // Store items in the document_items table
             if (!empty($items)) {
-                $itemsJson = json_encode($items);
-                
-                // Update the document with the items_json
-                $sql = "UPDATE {$this->table} SET items_json = ? WHERE id = ?";
-                $stmt = $this->db->prepare($sql);
-                $stmt->bind_param('si', $itemsJson, $documentId);
-                
-                if (!$stmt->execute()) {
-                    // If updating items failed, log but continue
-                    error_log("Failed to update items_json: " . $stmt->error);
-                }
                 
                 // Insert individual items if needed
                 foreach ($items as $item) {
@@ -738,7 +753,7 @@ class Document extends Model {
      * Get the next document number for a given prefix without creating a document
      * @param string $prefix The document prefix (e.g., 'QUO' for quotations)
      * @param int $companyId The company ID (optional)
-     * @return string The next available document number in the format PREFIX-YYMMDD-XXX
+     * @return string The next available document number in the format PREFIX-DDMMYY-XXX
      */
     public function getNextDocumentNumber($prefix, $companyId = null) {
         // If company ID is not provided, try to get it from the Auth class
@@ -747,8 +762,8 @@ class Document extends Model {
             $companyId = Auth::getCompanyId();
         }
         
-        // Get current date in YYMMDD format
-        $datePrefix = date('ymd');
+        // Get current date in DDMMYY format
+        $datePrefix = date('dmy');
         
         // Find the maximum sequence number for this company, prefix, and date
         $sql = "SELECT MAX(CAST(SUBSTRING_INDEX(document_number, '-', -1) AS UNSIGNED)) as max_sequence "
@@ -773,7 +788,7 @@ class Document extends Model {
         // Format the sequence number with leading zeros (always 3 digits)
         $formattedSequence = str_pad($nextSequence, 3, '0', STR_PAD_LEFT);
         
-        // Combine all parts to create the final document number in format PREFIX-YYMMDD-001
+        // Combine all parts to create the final document number in format PREFIX-DDMMYY-001
         $documentNumber = $prefix . '-' . $datePrefix . '-' . $formattedSequence;
         
         return $documentNumber;

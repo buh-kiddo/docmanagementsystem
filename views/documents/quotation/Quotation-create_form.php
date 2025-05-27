@@ -248,12 +248,78 @@ ob_start();
                 <label class="form-label fw-bold">Terms</label>
                 <textarea class="form-control w-100" placeholder="Terms and conditions - late fees, payment methods, delivery schedule, etc." name="terms_conditions" id="terms_conditions" rows="2" style="min-width: 100%;"></textarea>
               </div>
-
+              
               <!-- Notes -->
               <div class="mb-4">
                 <label class="form-label fw-bold">Notes</label>
                 <textarea class="form-control w-110" placeholder="Notes - any relevant information not already covered." name="notes" id="notes" rows="3" style="min-width: 100%;"></textarea>
               </div>
+              
+              <!-- Authorized Signature -->
+              <div class="mb-4">
+                <label class="form-label fw-bold">Authorized By</label>
+                <?php
+                // Get current user
+                $currentUser = Auth::getUser();
+                $hasSignature = !empty($currentUser['signature_image']);
+                ?>
+                
+                <?php if ($hasSignature): ?>
+                <!-- Signature placeholder (shown by default) -->
+                <div id="signature-placeholder" class="border p-2" style="cursor: pointer; border-radius: 0;" title="Click to add your signature">
+                  <div class="text-muted py-2 px-1">
+                    <i class="fas fa-signature me-2"></i> Click to add signature
+                  </div>
+                </div>
+                
+                <!-- Signature preview (shown when selected) -->
+                <div id="signature-preview" class="mt-2" style="display: none;">
+                  <div class="border p-2" style="border-radius: 0;">
+                    <div class="d-flex align-items-center">
+                      <img src="/Document_Management_System/uploads/signatures/<?= $currentUser['signature_image'] ?>" alt="Your signature" class="img-fluid" style="max-height: 60px;">
+                      <button type="button" class="btn btn-sm btn-outline-danger ms-2" id="removeSignatureBtn" style="border-radius: 0;">
+                        <i class="fas fa-times"></i>
+                      </button>
+                    </div>
+                  </div>
+                  <input type="hidden" name="signature_image" id="signature_image" value="">
+                  <input type="hidden" name="authorized_signature" value="<?= htmlspecialchars($currentUser['first_name'] . ' ' . $currentUser['last_name']) ?>">
+                </div>
+                <?php else: ?>
+                <div class="alert alert-info">
+                  <i class="fas fa-info-circle me-2"></i> <a href="/Document_Management_System/users/profile.php" target="_blank">Upload your signature</a> in your profile to use it in documents.
+                </div>
+                <?php endif; ?>
+              </div>
+              
+              <script>
+                document.addEventListener('DOMContentLoaded', function() {
+                  <?php if ($hasSignature): ?>
+                  const signaturePlaceholder = document.getElementById('signature-placeholder');
+                  const signaturePreview = document.getElementById('signature-preview');
+                  const removeSignatureBtn = document.getElementById('removeSignatureBtn');
+                  const signatureImageInput = document.getElementById('signature_image');
+                  
+                  if (signaturePlaceholder) {
+                    signaturePlaceholder.addEventListener('click', function() {
+                      signaturePreview.style.display = 'block';
+                      signaturePlaceholder.style.display = 'none';
+                      // Set the signature image value when selected
+                      signatureImageInput.value = '<?= $currentUser['signature_image'] ?>';
+                    });
+                  }
+                  
+                  if (removeSignatureBtn) {
+                    removeSignatureBtn.addEventListener('click', function() {
+                      signaturePreview.style.display = 'none';
+                      signaturePlaceholder.style.display = 'block';
+                      // Clear the signature image value when removed
+                      signatureImageInput.value = '';
+                    });
+                  }
+                  <?php endif; ?>
+                });
+              </script>
             </div>
           </div>
         </div>
@@ -787,7 +853,7 @@ ob_start();
         addLineItemListeners(lastRow);
         
         // Update totals
-        calculateAllTotals();
+        calculateDocumentTotal();
         
         // Update header widths
         updateHeaderWidths();
@@ -964,7 +1030,7 @@ ob_start();
     document.querySelectorAll('.items-total').forEach(function
       (totalField) {
         const value = parseFloat(totalField.value.replace(/[^0-9.]/g, '')) || 0;
-      lineTotals.push(Value);
+      lineTotals.push(value);
       }
     );
         
@@ -1092,7 +1158,20 @@ ob_start();
   // Form validation
   const form = document.querySelector('form');
   if (form) {
+    console.log('Form found, adding submit event listener');
     form.addEventListener('submit', function(event) {
+      console.log('Form submit event triggered');
+      
+      // Debug form data
+      console.log('Form action:', form.action);
+      console.log('Form method:', form.method);
+      
+      // Log all form fields
+      const formData = new FormData(form);
+      console.log('Form data:');
+      for (let [key, value] of formData.entries()) {
+        console.log(`${key}: ${value}`);
+      }
       // Make sure at least one line item exists
       if (itemsContainer && itemsContainer.children.length === 0) {
         event.preventDefault();
