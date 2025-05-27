@@ -83,17 +83,20 @@ ob_start();
       <div class="row mt-5">
         <!-- Transaction Details section -->
         <div class="col-md-6">
-          <div class="card mb-1 border-0 shadow-sm" style="border-radius: 5px;">
+          <div class="card mb-1 border-0 shadow-sm" style="border-radius: 5px; position: relative;">
             <div class="card-header bg-light border-0">
               <input type="text" class="form-control-plaintext fw-bold" name="transaction_details_label" value="Transaction Details" style="font-size: 1.25rem; padding: 0;">
+            </div>
+            <!-- Client suggestions container with absolute positioning and high z-index -->
+            <div id="client-suggestions-container" style="position: absolute; z-index: 999999; width: 100%; left: 0; top: 0;">
+              <div id="client-suggestions" class="position-absolute w-100" style="display: none; max-height: 200px; overflow-y: auto; background-color: white; border: 1px solid #ddd; border-radius: 4px; box-shadow: 0 8px 16px rgba(0,0,0,0.25);"></div>
             </div>
             <div class="card-body">
               <div class="row mb-1">
                 <div class="col-md-12">
                   <input type="text" class="form-control-plaintext mb-1" name="bill_to_heading" value="Bill To:" style="padding: 0;">
-                  <div class="position-relative" style="z-index: 9000;">
+                  <div class="position-relative">
                     <textarea class="form-control" id="to_details" name="to_details" rows="1" placeholder="Start typing to see clients suggestions..." required><?= htmlspecialchars($_GET['walk_in_name'] ?? $_POST['walk_in_name'] ?? '') ?></textarea>
-                    <div id="client-suggestions" class="position-absolute w-100" style="z-index: 99999; display: none; max-height: 200px; overflow-y: auto; background-color: white; border: 1px solid #ddd; border-radius: 0 0 4px 4px; box-shadow: 0 6px 12px rgba(0,0,0,0.15); top: 100%; left: 0;"></div>
                   </div>
                   <input type="hidden" name="client_id" id="client_id" value="-1">
                 </div>
@@ -102,7 +105,7 @@ ob_start();
           </div>
           
           <!-- From and Shipping Address sections -->
-          <div class="row mb-3">
+          <div class="row mb-3" style="position: relative; z-index: 1;">
             <!-- From section -->
             <div class="col-md-6">
               <input type="text" class="form-control-plaintext mb-1" name="from_label" value="From" style="padding: 0;">
@@ -516,10 +519,11 @@ ob_start();
   function setupClientSuggestions() {
     const toDetailsField = document.getElementById('to_details');
     const clientSuggestions = document.getElementById('client-suggestions');
+    const clientSuggestionsContainer = document.getElementById('client-suggestions-container');
     let currentHighlightedIndex = -1;
     let suggestionItems = [];
     
-    if (toDetailsField && clientSuggestions) {
+    if (toDetailsField && clientSuggestions && clientSuggestionsContainer) {
       console.log('Found to_details and client-suggestions elements');
       
       // Function to select a client from suggestions
@@ -594,6 +598,20 @@ ob_start();
         return text.replace(regex, '<strong>$1</strong>');
       }
       
+      // Function to position the suggestions dropdown correctly
+      function positionSuggestionsDropdown() {
+        // Get the position of the input field
+        const inputRect = toDetailsField.getBoundingClientRect();
+        const containerRect = clientSuggestionsContainer.parentElement.getBoundingClientRect();
+        
+        // Calculate the top position (relative to the container)
+        const topPosition = inputRect.bottom - containerRect.top + window.scrollY;
+        
+        // Position the suggestions dropdown
+        clientSuggestionsContainer.style.top = topPosition + 'px';
+        clientSuggestions.style.width = inputRect.width + 'px';
+      }
+      
       // Add input event listener to the to_details field
       toDetailsField.addEventListener('input', function() {
         const searchText = this.value.trim();
@@ -604,6 +622,9 @@ ob_start();
           clientSuggestions.style.display = 'none';
           return;
         }
+        
+        // Position the dropdown correctly
+        positionSuggestionsDropdown();
         
         // Make AJAX request to search for clients
         const searchUrl = `/Document_Management_System/clients/search.php?q=${encodeURIComponent(searchText)}`;
@@ -728,6 +749,27 @@ ob_start();
         if (!toDetailsField.contains(event.target) && !clientSuggestions.contains(event.target)) {
           clientSuggestions.style.display = 'none';
           currentHighlightedIndex = -1;
+        }
+      });
+      
+      // Reposition dropdown on window resize
+      window.addEventListener('resize', function() {
+        if (clientSuggestions.style.display === 'block') {
+          positionSuggestionsDropdown();
+        }
+      });
+      
+      // Reposition dropdown on scroll
+      window.addEventListener('scroll', function() {
+        if (clientSuggestions.style.display === 'block') {
+          positionSuggestionsDropdown();
+        }
+      }, true);
+      
+      // Focus event to reposition dropdown
+      toDetailsField.addEventListener('focus', function() {
+        if (this.value.trim().length >= 1) {
+          positionSuggestionsDropdown();
         }
       });
     }
