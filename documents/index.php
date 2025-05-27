@@ -20,6 +20,9 @@ $filters = [];
 // Document type filter
 if (isset($_GET['document_type']) && !empty($_GET['document_type'])) {
     $filters['document_type'] = $_GET['document_type'];
+} elseif (isset($_GET['type']) && !empty($_GET['type'])) {
+    // Support for 'type' parameter in URL
+    $filters['document_type'] = $_GET['type'];
 }
 
 // Status filter
