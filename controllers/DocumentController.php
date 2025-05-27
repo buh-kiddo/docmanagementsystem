@@ -144,8 +144,8 @@ class DocumentController extends Controller {
         // Set form action based on document type
         $formAction = "/Document_Management_System/documents/store.php?type={$documentTypeId}";
         
-        // Use the unified document creation view for all document types
-        $viewName = 'documents/create_document';
+        // Use the document router to handle document creation
+        $viewName = 'documents/create_document_router';
         
         return $this->render($viewName, [
             'documentType' => $documentType,
