@@ -52,12 +52,26 @@ class DocumentController extends Controller {
         $clients = $this->clientModel->getClientsByCompany($companyId);
         
         // Apply filters
-        $documentTypeId = $filters['document_type'] ?? null;
+        $documentType = $filters['document_type'] ?? null;
         $status = $filters['status'] ?? null;
         $clientId = $filters['client'] ?? null;
         $startDate = $filters['start_date'] ?? null;
         $endDate = $filters['end_date'] ?? null;
         $search = $filters['search'] ?? null;
+        
+        // Convert document type name to ID if it's a string
+        $documentTypeId = null;
+        if ($documentType !== null) {
+            if (is_numeric($documentType)) {
+                $documentTypeId = (int)$documentType;
+            } else {
+                // It's a name (like 'quotation'), so look up the ID
+                $typeInfo = $this->documentTypeModel->getTypeByName(ucfirst($documentType));
+                if ($typeInfo) {
+                    $documentTypeId = $typeInfo['id'];
+                }
+            }
+        }
         
         // Get documents based on filters
         $documents = $this->documentModel->getDocumentsByCompany(
@@ -193,6 +207,10 @@ class DocumentController extends Controller {
         // Debug log file
         $debugLogFile = __DIR__ . '/../debug_document_creation.log';
         file_put_contents($debugLogFile, "\n\n[" . date('Y-m-d H:i:s') . "] Creating new document of type: {$documentTypeId}\n", FILE_APPEND);
+        
+        // Log the POST data for debugging
+        file_put_contents($debugLogFile, "POST data: " . print_r($_POST, true) . "\n", FILE_APPEND);
+        file_put_contents($debugLogFile, "FILES data: " . print_r($_FILES, true) . "\n", FILE_APPEND);
         
         // Validate input
         $userId = Auth::getUserId();
@@ -620,5 +638,69 @@ class DocumentController extends Controller {
             'clients' => $clients,
             'flash' => $this->getFlash()
         ]);
+    }
+    
+    /**
+     * Delete a document and its associated data
+     * 
+     * @param int $id Document ID
+     */
+    public function delete($id) {
+        Auth::requireLogin();
+        
+        // Get document data
+        $document = $this->documentModel->getDocument($id);
+        
+        if (!$document) {
+            $this->setFlash('error', 'Document not found');
+            $this->redirect('/documents/index.php');
+        }
+        
+        // Check permissions (this is a secondary check, the delete.php file also checks)
+        $currentUserId = Auth::getUserId();
+        $currentCompanyId = Auth::getCompanyId();
+        $hasPermission = false;
+        
+        // Admin can delete any document
+        if (Auth::isAdmin()) {
+            $hasPermission = true;
+        }
+        // User can delete their own documents
+        elseif ($document['user_id'] == $currentUserId) {
+            $hasPermission = true;
+        }
+        // User can delete documents from their company if they have manager role
+        elseif ($document['company_id'] == $currentCompanyId && Auth::hasRole('manager')) {
+            $hasPermission = true;
+        }
+        
+        if (!$hasPermission) {
+            $this->setFlash('error', 'You do not have permission to delete this document');
+            $this->redirect('/documents/index.php');
+        }
+        
+        // Delete document items first
+        $this->documentModel->deleteDocumentItems($id);
+        
+        // Delete document approvals
+        if (method_exists($this->documentApprovalModel, 'deleteApprovalsByDocument')) {
+            $this->documentApprovalModel->deleteApprovalsByDocument($id);
+        }
+        
+        // Delete document comments
+        if (method_exists($this->documentCommentModel, 'deleteCommentsByDocument')) {
+            $this->documentCommentModel->deleteCommentsByDocument($id);
+        }
+        
+        // Finally delete the document itself
+        $success = $this->documentModel->delete($id);
+        
+        if ($success) {
+            $this->setFlash('success', 'Document deleted successfully');
+        } else {
+            $this->setFlash('error', 'Failed to delete document');
+        }
+        
+        $this->redirect('/documents/index.php');
     }
 }
