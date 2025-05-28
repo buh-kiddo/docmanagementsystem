@@ -17,49 +17,6 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
 <!-- Include Document Form CSS -->
 <link href="/Document_Management_System/assets/css/document-edit_form.css" rel="stylesheet">
 
-<!-- Global JavaScript error handling -->
-<script>
-  // Global error handler for JavaScript errors
-  window.addEventListener('error', function(event) {
-    console.error('JavaScript error caught:', event.error);
-    // Prevent the error from breaking other functionality
-    event.preventDefault();
-  });
-  
-  // Define variables that might be referenced but not defined
-  var taxRow = null;
-  var discountRow = null;
-  
-  // Safe element setter - prevents "Cannot set properties of null" errors
-  function safeSetValue(elementId, value) {
-    const element = document.getElementById(elementId);
-    if (element) {
-      element.value = value;
-    }
-  }
-  
-  // Extend Element prototype with a safe method to set values
-  Element.prototype.safeSetValue = function(value) {
-    try {
-      this.value = value;
-    } catch (e) {
-      console.error('Error setting value:', e);
-    }
-  };
-  
-  // Add a safe querySelector method to handle null results
-  Document.prototype.safeQuerySelector = function(selector) {
-    const element = this.querySelector(selector);
-    return element || { 
-      style: {}, 
-      classList: { add: function(){}, remove: function(){} },
-      addEventListener: function(){},
-      value: '',
-      safeSetValue: function(){}
-    };
-  };
-</script>
-
 <div class="container py-4">
   <form method="post" action="<?= isset($formAction) ? $formAction : '' ?>" class="needs-validation" novalidate>
     <div class="document-editor">
@@ -311,9 +268,6 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
                     
                     // Store full client details in a hidden field
                     echo "<input type='hidden' name='full_client_details' id='full_client_details' value='" . htmlspecialchars($clientDetails) . "'>";
-                    
-                    // Add hidden client_id field to preserve client information during updates
-                    echo "<input type='hidden' name='client_id' id='client_id' value='" . ($clientId ?? '') . "'>";
                     ?>
                     <input type="text" class="form-control" placeholder="Start typing client name..." name="to_details" id="client_search" autocomplete="off" required value="<?= htmlspecialchars($clientName) ?>">
                     <div id="client_dropdown" class="position-absolute w-100 shadow-sm" style="display: none; z-index: 1000; max-height: 200px; overflow-y: auto; background: white; border-radius: 5px;"></div>
@@ -502,384 +456,14 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
       </div>
     </template>
         
-    <!-- JavaScript to ensure line items are submitted with the form -->
-    <script>
-      // Global error handler to catch and log JavaScript errors
-      window.addEventListener('error', function(event) {
-        console.log('JavaScript error caught:', event.error);
-      });
-      
-      // Wait for the DOM to be fully loaded
-      document.addEventListener('DOMContentLoaded', function() {
-        // Get form elements
-        const form = document.querySelector('form');
-        const subtotalInput = document.getElementById('subtotal');
-        const taxRateInput = document.getElementById('tax_rate');
-        const taxTypeInput = document.getElementById('tax_type');
-        const taxTypeToggle = document.getElementById('tax-type-toggle');
-        const discountRateInput = document.getElementById('discount_rate');
-        const discountTypeInput = document.getElementById('discount_type');
-        const discountTypeToggle = document.getElementById('discount-type-toggle');
-        const shippingInput = document.getElementById('shipping_amount');
-        const totalInput = document.getElementById('total_amount');
-        const discountAmountField = document.getElementById('discount_amount');
-        const taxAmountField = document.getElementById('tax_amount');
-        
-        // Get container elements
-        const itemsContainer = document.getElementById('items-container');
-        const addLineItemBtn = document.getElementById('add-line-item');
-        const lineItemTemplate = document.getElementById('line-item-template');
-        const emptyLineItem = document.getElementById('empty-line-item');
-        
-        // Get row and button elements
-        const taxRow = document.getElementById('tax-row');
-        const discountRow = document.getElementById('discount-row');
-        const shippingRow = document.getElementById('shipping-row');
-        const addTaxBtn = document.getElementById('add-tax');
-        const addDiscountBtn = document.getElementById('add-discount');
-        const addShippingBtn = document.getElementById('add-shipping');
-        
-        // Check if we're in edit mode
-        const isEditMode = <?= $isEditMode ? 'true' : 'false' ?>;
-        
-        // Form submission handler
-        if (form) {
-          form.addEventListener('submit', function(event) {
-            // Check if there are any line items
-            const lineItems = document.querySelectorAll('.line-item');
-            
-            if (lineItems.length === 0) {
-              // If no line items, add a hidden dummy item to ensure arrays are submitted
-              // Create hidden inputs for each line item field
-              const descriptionInput = document.createElement('input');
-              descriptionInput.type = 'hidden';
-              descriptionInput.name = 'item_description[]';
-              descriptionInput.value = 'Test Item';
-              
-              const quantityInput = document.createElement('input');
-              quantityInput.type = 'hidden';
-              quantityInput.name = 'item_quantity[]';
-              quantityInput.value = '1.00';
-              
-              const unitPriceInput = document.createElement('input');
-              unitPriceInput.type = 'hidden';
-              unitPriceInput.name = 'item_unit_price[]';
-              unitPriceInput.value = '100.00';
-              
-              const taxRateInput = document.createElement('input');
-              taxRateInput.type = 'hidden';
-              taxRateInput.name = 'item_tax_rate[]';
-              taxRateInput.value = '0.00';
-              
-              const discountRateInput = document.createElement('input');
-              discountRateInput.type = 'hidden';
-              discountRateInput.name = 'item_discount_rate[]';
-              discountRateInput.value = '0.00';
-              
-              const amountInput = document.createElement('input');
-              amountInput.type = 'hidden';
-              amountInput.name = 'item_amount[]';
-              amountInput.value = '100.00';
-              
-              // Append all inputs to the form
-              form.appendChild(descriptionInput);
-              form.appendChild(quantityInput);
-              form.appendChild(unitPriceInput);
-              form.appendChild(taxRateInput);
-              form.appendChild(discountRateInput);
-              form.appendChild(amountInput);
-            }
-            
-            // Update hidden fields for discount and tax amounts
-            updateTotals();
-            
-            // Log the form data for debugging
-            console.log('Form data before submission:', new FormData(form));
-          });
-        }
-        
-        // Function to update totals and hidden fields
-        function updateTotals() {
-          try {
-            if (!subtotalInput || !totalInput) return;
-            
-            // Get all line item totals
-            const lineTotals = [];
-            document.querySelectorAll('.item-total').forEach(function(totalField) {
-              // Remove any currency symbols, commas, and other non-numeric characters
-              const value = parseFloat(totalField.value.replace(/[^0-9.]/g, '')) || 0;
-              lineTotals.push(value);
-            });
-            
-            // Calculate subtotal
-            const subtotal = lineTotals.reduce((sum, total) => sum + total, 0);
-            
-            // Update subtotal display with thousands separator
-            subtotalInput.value = subtotal.toLocaleString('en-US', {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2
-            });
-            
-            // Get tax rate and discount
-            const taxValue = parseFloat(taxRateInput?.value) || 0;
-            const discount = parseFloat(discountRateInput?.value) || 0;
-            const discountType = discountTypeInput?.value || 'percentage';
-            const taxType = taxTypeInput?.value || 'percentage';
-            
-            // Calculate discount amount
-            let discountAmount = 0;
-            if (discountRow && discountRow.style.display !== 'none') {
-              if (discountType === 'percentage') {
-                discountAmount = subtotal * (discount / 100);
-              } else {
-                discountAmount = discount;
-              }
-            }
-            
-            // Calculate tax amount
-            let taxAmount = 0;
-            if (taxRow && taxRow.style.display !== 'none') {
-              if (taxType === 'percentage') {
-                // Apply discount before calculating tax
-                const taxableAmount = subtotal - discountAmount;
-                taxAmount = taxableAmount * (taxValue / 100);
-              } else {
-                taxAmount = taxValue;
-              }
-            }
-            
-            // Get shipping amount
-            const shipping = parseFloat(shippingInput?.value.replace(/[^0-9.]/g, '')) || 0;
-            
-            // Calculate total
-            const total = subtotal - discountAmount + taxAmount + shipping;
-            
-            // Update total display
-            totalInput.value = total.toLocaleString('en-US', {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2
-            });
-            
-            // Update hidden fields for discount_amount and tax_amount
-            if (discountAmountField) {
-              discountAmountField.value = discountAmount.toFixed(2);
-            }
-            
-            if (taxAmountField) {
-              taxAmountField.value = taxAmount.toFixed(2);
-            }
-          } catch (error) {
-            console.error('Error in updateTotals:', error);
-          }
-        }
-        
-        // Add event listeners for tax and discount toggles
-        if (taxTypeToggle && taxTypeInput && taxRateInput) {
-          taxTypeToggle.addEventListener('click', function() {
-            if (taxTypeInput.value === 'percentage') {
-              taxTypeInput.value = 'amount';
-              taxTypeToggle.textContent = 'KES';
-              taxRateInput.value = '0.00';
-            } else {
-              taxTypeInput.value = 'percentage';
-              taxTypeToggle.textContent = '%';
-              taxRateInput.value = '16';
-            }
-            updateTotals();
-          });
-        }
-        
-        if (discountTypeToggle && discountTypeInput && discountRateInput) {
-          discountTypeToggle.addEventListener('click', function() {
-            if (discountTypeInput.value === 'percentage') {
-              discountTypeInput.value = 'amount';
-              discountTypeToggle.textContent = 'KES';
-              discountRateInput.value = '0.00';
-            } else {
-              discountTypeInput.value = 'percentage';
-              discountTypeToggle.textContent = '%';
-              discountRateInput.value = '0';
-            }
-            updateTotals();
-          });
-        }
-        
-        // Add event listeners for tax, discount, and shipping buttons
-        if (addTaxBtn && taxRow) {
-          addTaxBtn.addEventListener('click', function() {
-            taxRow.style.display = '';
-            this.style.opacity = '0.5';
-            updateTotals();
-          });
-        }
-        
-        if (addDiscountBtn && discountRow) {
-          addDiscountBtn.addEventListener('click', function() {
-            discountRow.style.display = '';
-            document.getElementById('discount_row_visible').value = 'true';
-            if (discountRateInput && parseFloat(discountRateInput.value) === 0) {
-              discountRateInput.value = '2';
-            }
-            this.style.opacity = '0.5';
-            updateTotals();
-          });
-        }
-        
-        if (addShippingBtn && shippingRow) {
-          addShippingBtn.addEventListener('click', function() {
-            shippingRow.style.display = '';
-            this.style.opacity = '0.5';
-            updateTotals();
-          });
-        }
-        
-        // Add event listeners for input fields
-        if (taxRateInput) {
-          taxRateInput.addEventListener('input', updateTotals);
-        }
-        
-        if (discountRateInput) {
-          discountRateInput.addEventListener('input', updateTotals);
-        }
-        
-        if (shippingInput) {
-          shippingInput.addEventListener('input', function() {
-            const value = parseFloat(this.value.replace(/[^0-9.]/g, '')) || 0;
-            this.value = value.toFixed(2);
-            updateTotals();
-          });
-        }
-        
-        // Add line item functionality
-        if (addLineItemBtn && itemsContainer && lineItemTemplate) {
-          addLineItemBtn.addEventListener('click', function() {
-            // Hide empty line item message
-            if (emptyLineItem) {
-              emptyLineItem.style.display = 'none';
-            }
-            
-            // Clone template
-            const newRow = document.importNode(lineItemTemplate.content, true);
-            itemsContainer.appendChild(newRow);
-            
-            // Add event listeners to new row
-            const lastRow = itemsContainer.lastElementChild;
-            if (lastRow) {
-              // Get inputs
-              const quantityInput = lastRow.querySelector('.item-quantity');
-              const priceInput = lastRow.querySelector('.item-price');
-              const totalInput = lastRow.querySelector('.item-total');
-              const removeBtn = lastRow.querySelector('.remove-line-item');
-              
-              // Add event listeners
-              if (quantityInput && priceInput && totalInput) {
-                const calculateLineTotal = function() {
-                  const quantity = parseFloat(quantityInput.value) || 0;
-                  const price = parseFloat(priceInput.value.replace(/[^0-9.]/g, '')) || 0;
-                  const total = quantity * price;
-                  
-                  totalInput.value = total.toLocaleString('en-US', {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2
-                  });
-                  
-                  updateTotals();
-                };
-                
-                quantityInput.addEventListener('input', calculateLineTotal);
-                priceInput.addEventListener('input', calculateLineTotal);
-                
-                if (removeBtn) {
-                  removeBtn.addEventListener('click', function() {
-                    lastRow.remove();
-                    updateTotals();
-                    
-                    // Show empty message if no items left
-                    if (itemsContainer.children.length === 0 && emptyLineItem) {
-                      emptyLineItem.style.display = '';
-                    }
-                  });
-                }
-                
-                // Initial calculation
-                calculateLineTotal();
-              }
-            }
-            
-            // Update totals
-            updateTotals();
-          });
-        }
-        
-        // Initialize totals on page load
-        updateTotals();
-        
-        // Add submit event listener to the form
-        addSafeEventListener(form, 'submit', function(event) {
-          // Check if there are any line items
-          const lineItems = document.querySelectorAll('.line-item');
-          
-          if (lineItems.length === 0) {
-            // If no line items, add a hidden dummy item to ensure arrays are submitted
-            const container = document.getElementById('items-container');
-            
-            // Create hidden inputs for each line item field
-            const descriptionInput = document.createElement('input');
-            descriptionInput.type = 'hidden';
-            descriptionInput.name = 'item_description[]';
-            descriptionInput.value = document.querySelector('#item_description_0')?.value || 'Test Item';
-            
-            const quantityInput = document.createElement('input');
-            quantityInput.type = 'hidden';
-            quantityInput.name = 'item_quantity[]';
-            quantityInput.value = document.querySelector('#item_quantity_0')?.value || '1.00';
-            
-            const unitPriceInput = document.createElement('input');
-            unitPriceInput.type = 'hidden';
-            unitPriceInput.name = 'item_unit_price[]';
-            unitPriceInput.value = document.querySelector('#item_unit_price_0')?.value || '100.00';
-            
-            const taxRateInput = document.createElement('input');
-            taxRateInput.type = 'hidden';
-            taxRateInput.name = 'item_tax_rate[]';
-            taxRateInput.value = document.querySelector('#item_tax_rate_0')?.value || '0.00';
-            
-            const discountRateInput = document.createElement('input');
-            discountRateInput.type = 'hidden';
-            discountRateInput.name = 'item_discount_rate[]';
-            discountRateInput.value = document.querySelector('#item_discount_rate_0')?.value || '0.00';
-            
-            const amountInput = document.createElement('input');
-            amountInput.type = 'hidden';
-            amountInput.name = 'item_amount[]';
-            amountInput.value = document.querySelector('#item_amount_0')?.value || '100.00';
-            
-            // Append all inputs to the form
-            form.appendChild(descriptionInput);
-            form.appendChild(quantityInput);
-            form.appendChild(unitPriceInput);
-            form.appendChild(taxRateInput);
-            form.appendChild(discountRateInput);
-            form.appendChild(amountInput);
-          }
-          
-          // Log the form data for debugging
-          console.log('Form data before submission:', new FormData(form));
-        });
-        } catch (error) {
-          console.error('Error in document ready handler:', error);
-        }
-      });
-    </script>
-    
-    <!-- Totals and Notes Section -->
-    <div class="row mt-4">
-      <!-- Notes and Terms Section -->
-      <div class="col-md-7">
-        <div class="card border-0 shadow-sm mb-4">
-          <div class="card-body">
+   <!-- Totals and Notes Section -->
+      <div class="row mt-4">
+        <!-- Notes and Terms Section -->
+        <div class="col-md-7">
+          <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body">
             <!-- Terms -->
-            <div>
+            <div class="mb-4">
               <label class="form-label fw-bold">Terms</label>
               <textarea class="form-control w-100" placeholder="Terms and conditions - late fees, payment methods, delivery schedule, etc." name="terms_conditions" id="terms_conditions" rows="2" style="min-width: 100%;"><?= $isEditMode && isset($document['terms_conditions']) ? htmlspecialchars($document['terms_conditions']) : "1. This quotation is valid for 30 days from the date of issue.
 2. Prices are subject to change without prior notice.
@@ -889,54 +473,49 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
             <!-- Notes -->
             <div class="mb-4">
               <label class="form-label fw-bold">Notes</label>
-              <textarea class="form-control w-110" placeholder="Notes - any relevant information not already covered." name="notes" id="notes" rows="3" style="min-width: 100%;"><?= htmlspecialchars($document['notes'] ?? '') ?></textarea>
+              <textarea class="form-control w-110" placeholder="Notes - any relevant information not already covered." name="notes" id="notes" rows="4" style="min-width: 100%;"><?= $isEditMode && isset($document['notes']) ? htmlspecialchars($document['notes']) : '' ?></textarea>
             </div>
-            
+
             <!-- Authorized Signature -->
             <div class="mb-4">
-              <label class="form-label fw-bold">Authorized By</label>
-              <?php
-              // Get current user
-              $currentUser = Auth::getUser();
-              $hasSignature = !empty($currentUser['signature_image']);
-              $documentHasSignature = !empty($document['signature_image']);
-              ?>
-              
-              <?php if ($hasSignature): ?>
-              <!-- Signature placeholder (shown by default if no signature in document) -->
-              <div id="signature-placeholder" class="border p-2" style="cursor: pointer; border-radius: 0; <?= $documentHasSignature ? 'display: none;' : '' ?>" title="Click to add your signature">
-                <div class="text-muted py-2 px-1">
-                  <i class="fas fa-signature me-2"></i> Click to add signature
-                </div>
-              </div>
-              
-              <!-- Signature preview (shown when selected or if document already has signature) -->
-              <div id="signature-preview" class="mt-2" style="<?= $documentHasSignature ? '' : 'display: none;' ?>">
-                <div class="border p-2" style="border-radius: 0;">
-                  <div class="d-flex align-items-center">
-                    <?php if ($documentHasSignature): ?>
-                    <img src="/Document_Management_System/uploads/signatures/<?= $document['signature_image'] ?>" alt="Signature" class="img-fluid" style="max-height: 60px;">
-                    <?php else: ?>
-                    <img src="/Document_Management_System/uploads/signatures/<?= $currentUser['signature_image'] ?>" alt="Your signature" class="img-fluid" style="max-height: 60px;">
-                    <?php endif; ?>
-                    <button type="button" class="btn btn-sm btn-outline-danger ms-2" id="removeSignatureBtn" style="border-radius: 0;">
-                      <i class="fas fa-times"></i>
-                    </button>
+                <label class="form-label fw-bold">Authorized By</label>
+                <?php
+                // Get current user
+                $currentUser = Auth::getUser();
+                $hasSignature = !empty($currentUser['signature_image']);
+                ?>
+                
+                <?php if ($hasSignature): ?>
+                <!-- Signature placeholder (shown by default) -->
+                <div id="signature-placeholder" class="border p-2" style="cursor: pointer; border-radius: 0;" title="Click to add your signature">
+                  <div class="text-muted py-2 px-1">
+                    <i class="fas fa-signature me-2"></i> Click to add signature
                   </div>
                 </div>
-                <input type="hidden" name="signature_image" id="signature_image" value="<?= $documentHasSignature ? $document['signature_image'] : $currentUser['signature_image'] ?>">
-                <input type="hidden" name="authorized_signature" id="authorized_signature" value="<?= $documentHasSignature ? htmlspecialchars($document['authorized_signature']) : htmlspecialchars($currentUser['first_name'] . ' ' . $currentUser['last_name']) ?>">
+                
+                <!-- Signature preview (shown when selected) -->
+                <div id="signature-preview" class="mt-2" style="display: none;">
+                  <div class="border p-2" style="border-radius: 0;">
+                    <div class="d-flex align-items-center">
+                      <img src="/Document_Management_System/uploads/signatures/<?= $currentUser['signature_image'] ?>" alt="Your signature" class="img-fluid" style="max-height: 60px;">
+                      <button type="button" class="btn btn-sm btn-outline-danger ms-2" id="removeSignatureBtn" style="border-radius: 0;">
+                        <i class="fas fa-times"></i>
+                      </button>
+                    </div>
+                  </div>
+                  <input type="hidden" name="signature_image" id="signature_image" value="">
+                  <input type="hidden" name="authorized_signature" value="<?= htmlspecialchars($currentUser['first_name'] . ' ' . $currentUser['last_name']) ?>">
+                </div>
+                <?php else: ?>
+                <div class="alert alert-info">
+                  <i class="fas fa-info-circle me-2"></i> <a href="/Document_Management_System/users/profile.php" target="_blank">Upload your signature</a> in your profile to use it in documents.
+                </div>
+                <?php endif; ?>
               </div>
-              <?php else: ?>
-              <div class="alert alert-info">
-                <i class="fas fa-info-circle me-2"></i> <a href="/Document_Management_System/users/profile.php" target="_blank">Upload your signature</a> in your profile to use it in documents.
-              </div>
-              <?php endif; ?>
             </div>
-            
+
             <script>
               document.addEventListener('DOMContentLoaded', function() {
-
                 <?php if ($hasSignature): ?>
                 const signaturePlaceholder = document.getElementById('signature-placeholder');
                 const signaturePreview = document.getElementById('signature-preview');
@@ -963,7 +542,6 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
                 <?php endif; ?>
               });
             </script>
-          </div>
         </div>
       </div>
     
@@ -974,53 +552,58 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
       <div class="col-md-4">
         <div class="card border-0 shadow-sm">
           <div class="card-body">
-            <table class="totals-table">
-              <tr>
-                <td>Subtotal:</td>
-                <td><input type="text" class="form-control text-end totals-field" id="subtotal" name="subtotal" value="<?= $isEditMode && isset($document['subtotal']) ? number_format($document['subtotal'], 2) : '0.00' ?>" readonly></td>
-              </tr>
+            <table class="totals-table" style="width: 100%; table-layout: fixed;">
+                <tr>
+                  <td style="width: 35%;">Subtotal:</td>
+                  <td style="width: 65%;"><input type="text" class="form-control text-end totals-field" id="subtotal" name="subtotal" value="<?= $isEditMode && isset($document['subtotal']) ? number_format($document['subtotal'], 2) : '0.00' ?>" readonly style="width: 100%;"></td>
+                </tr>
               <?php
               // Always show discount row when editing a document with discount
               $showDiscountRow = $isEditMode && isset($document['discount_amount']) && $document['discount_amount'] > 0;
               ?>
+
               <tr id="discount-row" style="<?= $showDiscountRow ? '' : 'display: none;' ?>">
-                <td>Discount:</td>
-                <td>
-                  <div class="input-group">
-                    <input type="number" class="form-control text-end totals-field mt-2" step="0.01" id="discount_rate" name="discount_rate" value="<?php
-                    // Fix discount rate calculation to use correct value
-                    $discountRate = 0;
-                    if ($isEditMode && isset($document['discount_amount'])) {
-                      if (isset($document['discount_type']) && $document['discount_type'] === 'fixed') {
-                        // For fixed discount, just show the amount
-                        $discountRate = $document['discount_amount'];
-                      } else {
-                        // For percentage discount, calculate percentage if subtotal exists
-                        if ($document['subtotal'] > 0) {
-                          $discountRate = ($document['discount_amount'] / $document['subtotal']) * 100;
+                  <td style="width: 35%;">Discount:</td>
+                  <td style="width: 65%;">
+                    <div class="input-group" style="width: 100%;">
+                      <select class="form-select me-2" name="discount_type" id="discount_type" style="width: 30%;">
+                        <option value="percentage" <?= $isEditMode && isset($document['discount_type']) && $document['discount_type'] === 'fixed' ? '' : 'selected' ?>>%</option>
+                        <option value="fixed" <?= $isEditMode && isset($document['discount_type']) && $document['discount_type'] === 'fixed' ? 'selected' : '' ?>>KES</option>
+                      </select>
+                      <?php
+                        // Fix discount rate calculation to use correct value
+                        $discountRate = 0;
+                        if ($isEditMode && isset($document['discount_amount'])) {
+                          if (isset($document['discount_type']) && $document['discount_type'] === 'fixed') {
+                            // For fixed discount, just show the amount
+                            $discountRate = $document['discount_amount'];
+                          } else {
+                            // For percentage discount, calculate percentage if subtotal exists
+                            if ($document['subtotal'] > 0) {
+                              $discountRate = ($document['discount_amount'] / $document['subtotal']) * 100;
+                            }
+                          }
                         }
-                      }
-                    }
-                    echo $discountRate;
-                    ?>">
-                    <span class="input-group-text discount-type mt-2" id="discount-type-toggle" style="cursor: pointer; border-top-right-radius: 5px; border-bottom-right-radius: 5px;"><?= $isEditMode && isset($document['discount_type']) && $document['discount_type'] === 'fixed' ? 'KES' : '%' ?></span>
-                    <input type="hidden" id="discount_type" name="discount_type" value="<?= $isEditMode && isset($document['discount_type']) && $document['discount_type'] === 'fixed' ? 'fixed' : 'percentage' ?>">
-                  </div>
-                </td>
-              </tr>
+                      ?>
+                      <input type="number" class="form-control text-end totals-field mt-2" step="0.01" id="discount_rate" name="discount_rate" value="<?= $discountRate ?>" style="width: 70%;">
+                      <span class="input-group-text discount-type mt-2" id="discount-type-toggle" style="cursor: pointer; border-top-right-radius: 5px; border-bottom-right-radius: 5px; width: 30%;">%</span>
+                      <input type="hidden" id="discount_type" name="discount_type" value="percentage">
+                    </div>
+                  </td>
+                </tr>
               <?php
               // Always show tax row when editing a document with tax
               $showTaxRow = $isEditMode && isset($document['tax_amount']) && $document['tax_amount'] > 0;
               ?>
               <tr id="tax-row" style="<?= $showTaxRow ? '' : 'display: none;' ?>">
-                <td>Tax Rate:</td>
-                <td>
-                  <div class="input-group">
-                    <input type="number" class="form-control text-end totals-field mt-2" step="0.01" id="tax_rate" name="tax_rate" value="<?= $isEditMode && isset($document['tax_amount']) && ($document['subtotal'] - $document['discount_amount']) > 0 ? ($document['tax_amount'] / ($document['subtotal'] - $document['discount_amount']) * 100) : '16' ?>">
-                    <span class="input-group-text tax-type mt-2" id="tax-type-toggle" style="cursor: pointer; border-top-right-radius: 5px; border-bottom-right-radius: 5px;">%</span>
-                    <input type="hidden" id="tax_type" name="tax_type" value="percentage">
-                  </div>
-                </td>
+                <td style="width: 35%;">Tax Rate:</td>
+                  <td style="width: 65%;">
+                    <div class="input-group" style="width: 100%;">
+                      <input type="number" class="form-control text-end totals-field mt-2" step="0.01" id="tax_rate" name="tax_rate" value="<?= $isEditMode && isset($document['tax_amount']) && ($document['subtotal'] - $document['discount_amount']) > 0 ? ($document['tax_amount'] / ($document['subtotal'] - $document['discount_amount']) * 100) : '16' ?>" style="width: 70%;">
+                      <span class="input-group-text tax-type mt-2" id="tax-type-toggle" style="cursor: pointer; border-top-right-radius: 5px; border-bottom-right-radius: 5px; width: 30%;">%</span>
+                      <input type="hidden" id="tax_type" name="tax_type" value="percentage">
+                    </div>
+                  </td>
               </tr>
               <?php
               // Get shipping amount from the database when editing, or default to 0
@@ -1030,6 +613,22 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
               if ($isEditMode && isset($document['shipping_amount'])) {
                 $shippingAmount = (float)$document['shipping_amount'];
                 error_log("Using shipping amount from database: {$shippingAmount}");
+                
+                // If the shipping amount is suspiciously small (e.g., 5 instead of 5000),
+                // check if it might be a formatting issue
+                if ($shippingAmount < 100 && $document['total_amount'] > 10000) {
+                  // This might be a case where the shipping should be much larger
+                  error_log("Shipping amount seems too small compared to total. Original: {$shippingAmount}");
+                  
+                  // Look for shipping amount in the document notes or other fields
+                  if (!empty($document['notes']) && preg_match('/shipping.*?(\d{1,3}(,\d{3})*(\.\d+)?)/i', $document['notes'], $matches)) {
+                    $possibleShipping = (float)str_replace(',', '', $matches[1]);
+                    if ($possibleShipping > $shippingAmount) {
+                      $shippingAmount = $possibleShipping;
+                      error_log("Found larger shipping amount in notes: {$shippingAmount}");
+                    }
+                  }
+                }
               }
               // For new documents, check session
               else if (isset($_SESSION['document_additional_data']['shipping_amount'])) {
@@ -1048,8 +647,8 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
               $showShippingRow = $shippingAmount > 0;
               ?>
               <tr id="shipping-row" style="<?= $showShippingRow ? '' : 'display: none;' ?>">
-                <td>Shipping:</td>
-                <td><input type="text" class="form-control text-end totals-field mt-2" id="shipping_amount" name="shipping_amount" value="<?= $formattedShippingAmount ?>"></td>
+                <td style="width: 35%;">Shipping:</td>
+                <td style="width: 65%;"><input type="text" class="form-control text-end totals-field mt-2" id="shipping_amount" name="shipping_amount" value="<?= $formattedShippingAmount ?>" style="width: 100%;"></td>
               </tr>
               <tr>
                 <td colspan="2">
@@ -1070,8 +669,8 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
                 <td colspan="2"><hr></td>
               </tr>
               <tr>
-                <td><strong>Total:</strong></td>
-                <td><input type="text" class="form-control text-end fw-bold totals-field" id="total_amount" name="total_amount" value="<?= $isEditMode && isset($document['total_amount']) ? number_format($document['total_amount'], 2) : '0.00' ?>" readonly></td>
+                <td style="width: 35%;"><strong>Total:</strong></td>
+                <td style="width: 65%;"><input type="text" class="form-control text-end fw-bold totals-field" id="total_amount" name="total_amount" value="<?= $isEditMode && isset($document['total_amount']) ? number_format($document['total_amount'], 2) : '0.00' ?>" readonly style="width: 100%;"></td>
               </tr>
 
             </table>
@@ -1084,9 +683,6 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
     <input type="hidden" id="document_type_id" name="document_type_id" value="1"> <!-- Quotation type -->
     <input type="hidden" id="status" name="status" value="<?= $isEditMode ? $document['status'] : 'draft' ?>">
     <input type="hidden" id="title" name="title" value="<?= $isEditMode && isset($document['title']) ? htmlspecialchars($document['title']) : 'Quotation' ?>">
-    <input type="hidden" id="discount_amount" name="discount_amount" value="<?= $isEditMode && isset($document['discount_amount']) ? $document['discount_amount'] : '0.00' ?>">
-    <input type="hidden" id="tax_amount" name="tax_amount" value="<?= $isEditMode && isset($document['tax_amount']) ? $document['tax_amount'] : '0.00' ?>">
-    <input type="hidden" id="discount_row_visible" name="discount_row_visible" value="<?= $showDiscountRow ? 'true' : 'false' ?>">
   
     <!-- Submit Buttons -->
     <div class="d-flex justify-content-end mt-4 mb-3 gap-2">
@@ -1106,131 +702,14 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
 </div>
 
 <script>
-  // Global error handler to catch and log JavaScript errors
-  window.addEventListener('error', function(event) {
-    console.log('JavaScript error caught:', event.error);
-  });
-  
-  document.addEventListener('DOMContentLoaded', function() {
-    try {
-      // Get form elements
-      const form = document.querySelector('form');
-      const subtotalInput = document.getElementById('subtotal');
-      const taxRateInput = document.getElementById('tax_rate');
-      const taxTypeInput = document.getElementById('tax_type');
-      const taxTypeToggle = document.getElementById('tax-type-toggle');
-      const discountRateInput = document.getElementById('discount_rate');
-      const discountTypeInput = document.getElementById('discount_type');
-      const discountTypeToggle = document.getElementById('discount-type-toggle');
-      const shippingInput = document.getElementById('shipping_amount');
-      const totalInput = document.getElementById('total_amount');
-      const discountAmountField = document.getElementById('discount_amount');
-      const taxAmountField = document.getElementById('tax_amount');
-      
-      // Get container elements
-      const itemsContainer = document.getElementById('items-container');
-      const addLineItemBtn = document.getElementById('add-line-item');
-      const lineItemTemplate = document.getElementById('line-item-template');
-      const emptyLineItem = document.getElementById('empty-line-item');
-      
-      // Get row and button elements
-      const taxRow = document.getElementById('tax-row');
-      const discountRow = document.getElementById('discount-row');
-      const shippingRow = document.getElementById('shipping-row');
-      const addTaxBtn = document.getElementById('add-tax');
-      const addDiscountBtn = document.getElementById('add-discount');
-      const addShippingBtn = document.getElementById('add-shipping');
-      
-      // Function to update totals
-      function updateTotals() {
-        try {
-          if (!subtotalInput || !totalInput) return;
-          
-          // Get all line item totals
-          const lineTotals = [];
-          document.querySelectorAll('.item-total').forEach(function(totalField) {
-            // Remove any currency symbols, commas, and other non-numeric characters
-            const value = parseFloat(totalField.value.replace(/[^0-9.]/g, '')) || 0;
-            lineTotals.push(value);
-          });
-          
-          // Calculate subtotal
-          const subtotal = lineTotals.reduce((sum, total) => sum + total, 0);
-          
-          // Update subtotal display with thousands separator
-          subtotalInput.value = subtotal.toLocaleString('en-US', {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2
-          });
-          
-          // Get tax rate and discount
-          let taxValue = 0;
-          if (taxRateInput) {
-            taxValue = parseFloat(taxRateInput.value) || 0;
-          }
-          
-          let discount = 0;
-          if (discountRateInput) {
-            discount = parseFloat(discountRateInput.value) || 0;
-          }
-          
-          const discountType = discountTypeInput ? discountTypeInput.value : 'percentage';
-          const taxType = taxTypeInput ? taxTypeInput.value : 'percentage';
-          
-          // Calculate discount amount
-          let discountAmount = 0;
-          if (discountRow && discountRow.style.display !== 'none') {
-            if (discountType === 'percentage') {
-              discountAmount = subtotal * (discount / 100);
-            } else {
-              discountAmount = discount;
-            }
-          }
-          
-          // Calculate tax amount
-          let taxAmount = 0;
-          if (taxRow && taxRow.style.display !== 'none') {
-            if (taxType === 'percentage') {
-              // Apply discount before calculating tax
-              const taxableAmount = subtotal - discountAmount;
-              taxAmount = taxableAmount * (taxValue / 100);
-            } else {
-              taxAmount = taxValue;
-            }
-          }
-          
-          // Get shipping amount
-          let shipping = 0;
-          if (shippingInput) {
-            shipping = parseFloat(shippingInput.value.replace(/[^0-9.]/g, '')) || 0;
-          }
-          
-          // Calculate total
-          const total = subtotal - discountAmount + taxAmount + shipping;
-          
-          // Update total display
-          totalInput.value = total.toLocaleString('en-US', {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2
-          });
-          
-          // Update hidden fields for discount_amount and tax_amount
-          if (discountAmountField) {
-            discountAmountField.value = discountAmount.toFixed(2);
-          }
-          
-          if (taxAmountField) {
-            taxAmountField.value = taxAmount.toFixed(2);
-          }
-        } catch (error) {
-          console.error('Error in updateTotals:', error);
-        }
-      }
-      
-      // Function to update header widths based on input fields
-      function updateHeaderWidths() {
-        const lineItems = document.querySelectorAll('.line-item');
-        if (!lineItems || lineItems.length === 0) return;
+  // Function to update header widths based on input fields
+  function updateHeaderWidths() {
+    const lineItems = document.querySelectorAll('.line-item');
+    if (!lineItems || lineItems.length === 0) return;
+    
+    const firstItem = lineItems[0];
+    
+    // Get column elements from the first line item
     const itemCol = firstItem.querySelector('.col-md-5');
     const qtyCol = firstItem.querySelector('.item-quantity').closest('.col-md-2');
     const rateCol = firstItem.querySelector('.item-price').closest('.col-md-2');
@@ -1274,252 +753,10 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
       };
       reader.readAsDataURL(file);
     }
-      }
-      
-      // Add event listeners for tax and discount toggles
-      if (taxTypeToggle && taxTypeInput && taxRateInput) {
-        taxTypeToggle.addEventListener('click', function() {
-          if (taxTypeInput.value === 'percentage') {
-            taxTypeInput.value = 'amount';
-            taxTypeToggle.textContent = 'KES';
-            taxRateInput.value = '0.00';
-          } else {
-            taxTypeInput.value = 'percentage';
-            taxTypeToggle.textContent = '%';
-            taxRateInput.value = '16';
-          }
-          updateTotals();
-        });
-      }
-      
-      if (discountTypeToggle && discountTypeInput && discountRateInput) {
-        discountTypeToggle.addEventListener('click', function() {
-          if (discountTypeInput.value === 'percentage') {
-            discountTypeInput.value = 'amount';
-            discountTypeToggle.textContent = 'KES';
-            discountRateInput.value = '0.00';
-          } else {
-            discountTypeInput.value = 'percentage';
-            discountTypeToggle.textContent = '%';
-            discountRateInput.value = '0';
-          }
-          updateTotals();
-        });
-      }
-      
-      // Add event listeners for tax, discount, and shipping buttons
-      if (addTaxBtn && taxRow) {
-        addTaxBtn.addEventListener('click', function() {
-          taxRow.style.display = '';
-          this.style.opacity = '0.5';
-          updateTotals();
-        });
-      }
-      
-      if (addDiscountBtn && discountRow) {
-        addDiscountBtn.addEventListener('click', function() {
-          discountRow.style.display = '';
-          if (document.getElementById('discount_row_visible')) {
-            document.getElementById('discount_row_visible').value = 'true';
-          }
-          if (discountRateInput && parseFloat(discountRateInput.value) === 0) {
-            discountRateInput.value = '2';
-          }
-          this.style.opacity = '0.5';
-          updateTotals();
-        });
-      }
-      
-      if (addShippingBtn && shippingRow) {
-        addShippingBtn.addEventListener('click', function() {
-          shippingRow.style.display = '';
-          this.style.opacity = '0.5';
-          updateTotals();
-        });
-      }
-      
-      // Add event listeners for input fields
-      if (taxRateInput) {
-        taxRateInput.addEventListener('input', updateTotals);
-      }
-      
-      if (discountRateInput) {
-        discountRateInput.addEventListener('input', updateTotals);
-      }
-      
-      if (shippingInput) {
-        shippingInput.addEventListener('input', function() {
-          const value = parseFloat(this.value.replace(/[^0-9.]/g, '')) || 0;
-          this.value = value.toFixed(2);
-          updateTotals();
-        });
-      }
-      
-      // Add line item functionality
-      if (addLineItemBtn && itemsContainer && lineItemTemplate) {
-        addLineItemBtn.addEventListener('click', function() {
-          // Hide empty line item message
-          if (emptyLineItem) {
-            emptyLineItem.style.display = 'none';
-          }
-          
-          // Clone template
-          const newRow = document.importNode(lineItemTemplate.content, true);
-          itemsContainer.appendChild(newRow);
-          
-          // Add event listeners to new row
-          const lastRow = itemsContainer.lastElementChild;
-          if (lastRow) {
-            // Get inputs
-            const quantityInput = lastRow.querySelector('.item-quantity');
-            const priceInput = lastRow.querySelector('.item-price');
-            const totalInput = lastRow.querySelector('.item-total');
-            const removeBtn = lastRow.querySelector('.remove-line-item');
-            
-            // Add event listeners
-            if (quantityInput && priceInput && totalInput) {
-              const calculateLineTotal = function() {
-                const quantity = parseFloat(quantityInput.value) || 0;
-                const price = parseFloat(priceInput.value.replace(/[^0-9.]/g, '')) || 0;
-                const total = quantity * price;
-                
-                totalInput.value = total.toLocaleString('en-US', {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2
-                });
-                
-                updateTotals();
-              };
-              
-              quantityInput.addEventListener('input', calculateLineTotal);
-              priceInput.addEventListener('input', calculateLineTotal);
-              
-              if (removeBtn) {
-                removeBtn.addEventListener('click', function() {
-                  lastRow.remove();
-                  updateTotals();
-                  
-                  // Show empty message if no items left
-                  if (itemsContainer.children.length === 0 && emptyLineItem) {
-                    emptyLineItem.style.display = '';
-                  }
-                });
-              }
-              
-              // Initial calculation
-              calculateLineTotal();
-            }
-          }
-          
-          // Update totals
-          updateTotals();
-        });
-      }
-      
-      // Form submission handler
-      if (form) {
-        form.addEventListener('submit', function(event) {
-          // Check if there are any line items
-          const lineItems = document.querySelectorAll('.line-item');
-          
-          if (lineItems.length === 0) {
-            // If no line items, add a hidden dummy item to ensure arrays are submitted
-            // Create hidden inputs for each line item field
-            const descriptionInput = document.createElement('input');
-            descriptionInput.type = 'hidden';
-            descriptionInput.name = 'item_description[]';
-            descriptionInput.value = 'Test Item';
-            
-            const quantityInput = document.createElement('input');
-            quantityInput.type = 'hidden';
-            quantityInput.name = 'item_quantity[]';
-            quantityInput.value = '1.00';
-            
-            const unitPriceInput = document.createElement('input');
-            unitPriceInput.type = 'hidden';
-            unitPriceInput.name = 'item_unit_price[]';
-            unitPriceInput.value = '100.00';
-            
-            const itemTaxRateInput = document.createElement('input');
-            itemTaxRateInput.type = 'hidden';
-            itemTaxRateInput.name = 'item_tax_rate[]';
-            itemTaxRateInput.value = '0.00';
-            
-            const itemDiscountRateInput = document.createElement('input');
-            itemDiscountRateInput.type = 'hidden';
-            itemDiscountRateInput.name = 'item_discount_rate[]';
-            itemDiscountRateInput.value = '0.00';
-            
-            const amountInput = document.createElement('input');
-            amountInput.type = 'hidden';
-            amountInput.name = 'item_amount[]';
-            amountInput.value = '100.00';
-            
-            // Append all inputs to the form
-            form.appendChild(descriptionInput);
-            form.appendChild(quantityInput);
-            form.appendChild(unitPriceInput);
-            form.appendChild(itemTaxRateInput);
-            form.appendChild(itemDiscountRateInput);
-            form.appendChild(amountInput);
-          }
-          
-          // Update hidden fields for discount and tax amounts
-          updateTotals();
-          
-          // Log the form data for debugging
-          console.log('Form data before submission:', new FormData(form));
-        });
-      }
-      
-      // Add event listeners to existing line items
-      document.querySelectorAll('.line-item').forEach(function(row) {
-        const quantityInput = row.querySelector('.item-quantity');
-        const priceInput = row.querySelector('.item-price');
-        const totalInput = row.querySelector('.item-total');
-        const removeBtn = row.querySelector('.remove-line-item');
-        
-        if (quantityInput && priceInput && totalInput) {
-          const calculateLineTotal = function() {
-            const quantity = parseFloat(quantityInput.value) || 0;
-            const price = parseFloat(priceInput.value.replace(/[^0-9.]/g, '')) || 0;
-            const total = quantity * price;
-            
-            totalInput.value = total.toLocaleString('en-US', {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2
-            });
-            
-            updateTotals();
-          };
-          
-          quantityInput.addEventListener('input', calculateLineTotal);
-          priceInput.addEventListener('input', calculateLineTotal);
-          
-          if (removeBtn) {
-            removeBtn.addEventListener('click', function() {
-              row.remove();
-              updateTotals();
-              
-              // Show empty message if no items left
-              if (itemsContainer && itemsContainer.children.length === 0 && emptyLineItem) {
-                emptyLineItem.style.display = '';
-              }
-            });
-          }
-        }
-      });
-      
-      // Initialize totals on page load
-      updateTotals();
-      updateHeaderWidths();
-      
-    } catch (error) {
-      console.error('Error in document ready handler:', error);
-    }
-  });
+  }
   
-  // Initialize the form
+  document.addEventListener('DOMContentLoaded', function() {
+    // Initialize the form
     // Initialize header widths after a short delay to ensure all elements are rendered
     setTimeout(updateHeaderWidths, 100);
     // Client search autocomplete functionality
@@ -1529,32 +766,15 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
     const clientMap = {};
     
     // Create a map of client names to their details
-    if (clientSelect && clientSelect.options) {
-      // Safely convert options to array, handling the case where options might be undefined
-      try {
-        Array.from(clientSelect.options).forEach(option => {
-          if (option.value) {
-            clientMap[option.textContent.trim()] = {
-              id: option.value,
-              name: option.textContent.trim()
-            };
-          }
-        });
-      } catch (error) {
-        console.error('Error processing client options:', error);
-        // Fallback: manually iterate if Array.from fails
-        if (clientSelect.options.length > 0) {
-          for (let i = 0; i < clientSelect.options.length; i++) {
-            const option = clientSelect.options[i];
-            if (option.value) {
-              clientMap[option.textContent.trim()] = {
-                id: option.value,
-                name: option.textContent.trim()
-              };
-            }
-          }
+    if (clientSelect) {
+      Array.from(clientSelect.options).forEach(option => {
+        if (option.value) {
+          clientMap[option.textContent.trim()] = {
+            id: option.value,
+            name: option.textContent.trim()
+          };
         }
-      }
+      });
     }
     
     // Function to filter and display client suggestions
@@ -1605,19 +825,8 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
               
               // Update the client_id field
               const selectedClient = clientMap[clientName];
-              if (selectedClient) {
-                // Update the hidden client_id field
-                const clientIdField = document.getElementById('client_id');
-                if (clientIdField) {
-                  clientIdField.value = selectedClient.id;
-                }
-                
-                // Also update the select field if it exists
-                if (clientSelect) {
-                  clientSelect.value = selectedClient.id;
-                }
-                
-                console.log('Selected client ID:', selectedClient.id);
+              if (selectedClient && clientSelect) {
+                clientSelect.value = selectedClient.id;
               }
             });
             
@@ -1715,30 +924,30 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
       }
     }
     
-    // Line Items are already defined at the top
+    // Line Items
+    const itemsContainer = document.getElementById('items-container');
+    const addLineItemBtn = document.getElementById('add-line-item');
+    const lineItemTemplate = document.getElementById('line-item-template');
+    const emptyLineItem = document.getElementById('empty-line-item');
+    const form = document.querySelector('form');
     
     // Add line item
-    // Add line item
-    addSafeEventListener(addLineItemBtn, 'click', function() {
+    addLineItemBtn.addEventListener('click', function() {
       // Hide empty line item message
       if (emptyLineItem) {
         emptyLineItem.style.display = 'none';
       }
       
       // Clone template
-      if (lineItemTemplate && itemsContainer) {
-        const newRow = document.importNode(lineItemTemplate.content, true);
-        itemsContainer.appendChild(newRow);
-        
-        // Add event listeners to new row
-        const lastRow = itemsContainer.lastElementChild;
-        if (lastRow) {
-          addLineItemListeners(lastRow);
-        }
-        
-        // Update totals
-        updateTotals();
-      }
+      const newRow = document.importNode(lineItemTemplate.content, true);
+      itemsContainer.appendChild(newRow);
+      
+      // Add event listeners to new row
+      const lastRow = itemsContainer.lastElementChild;
+      addLineItemListeners(lastRow);
+      
+      // Update totals
+      updateTotals();
     });
     
     // Function to adjust input width based on content
@@ -1783,18 +992,11 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
     
     // Function to add event listeners to line item row
     function addLineItemListeners(row) {
-      if (!row) return;
-      
       const quantityInput = row.querySelector('.item-quantity');
       const priceInput = row.querySelector('.item-price');
       const totalInput = row.querySelector('.item-total');
       const descriptionInput = row.querySelector('textarea[name="item_description[]"]');
       const removeBtn = row.querySelector('.remove-line-item');
-      
-      if (!quantityInput || !priceInput || !totalInput) {
-        console.log('Warning: Required inputs for line item not found');
-        return;
-      }
       
       // Show/hide remove button on hover
       row.addEventListener('mouseenter', function() {
@@ -1864,32 +1066,41 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
       
       // Calculate line total
       function calculateLineTotal() {
-        // Extract numeric value from price field (removing currency prefix and commas)
-        const priceValue = priceInput.value.replace(/[^0-9.]/g, '');
-        const quantity = parseFloat(quantityInput.value) || 0;
-        const price = parseFloat(priceValue) || 0;
-        const total = quantity * price;
-        
-        console.log(`Line item calculation: ${quantity} × ${price} = ${total}`);
-        
-        // Format the total with thousands separator
-        totalInput.value = total.toLocaleString('en-US', {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2
-        });
-        
-        // Adjust the Amount field width to match or exceed the Rate field width
-        const priceWidth = priceInput.offsetWidth;
-        const minAmountWidth = Math.max(priceWidth, 100); // At least as wide as the Rate field or 100px
-        totalInput.style.minWidth = minAmountWidth + 'px';
-        
-        // Also adjust based on content
-        adjustInputWidth(totalInput);
-        
-        // Update header widths to match input fields
-        updateHeaderWidths();
-        
-        updateTotals();
+        try {
+          // Extract numeric value from price field (removing currency prefix and commas)
+          const priceValue = priceInput.value.replace(/[^0-9.]/g, '');
+          const quantity = parseFloat(quantityInput.value) || 0;
+          const price = parseFloat(priceValue) || 0;
+          const total = quantity * price;
+          
+          console.log(`Line item calculation: ${quantity} × ${price} = ${total}`);
+          
+          // Format the total with thousands separator
+          totalInput.value = total.toLocaleString('en-US', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+          });
+          
+          // Store raw values in data attributes for accurate calculations
+          totalInput.dataset.rawValue = total.toFixed(2);
+          priceInput.dataset.rawValue = price.toFixed(2);
+          quantityInput.dataset.rawValue = quantity.toString();
+          
+          // Adjust the Amount field width to match or exceed the Rate field width
+          const priceWidth = priceInput.offsetWidth;
+          const minAmountWidth = Math.max(priceWidth, 100); // At least as wide as the Rate field or 100px
+          totalInput.style.minWidth = minAmountWidth + 'px';
+          
+          // Also adjust based on content
+          adjustInputWidth(totalInput);
+          
+          // Update header widths to match input fields
+          updateHeaderWidths();
+          
+          updateTotals();
+        } catch (error) {
+          console.error('Error in calculateLineTotal:', error);
+        }
       }
       
       // Add event listeners
@@ -1911,49 +1122,75 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
     
     // Update totals
     function updateTotals() {
-      // Check if required elements exist before proceeding
-      if (!subtotalInput || !totalInput) {
-        console.log('Warning: Required elements for updateTotals not found');
-        return;
-      }
-      
       try {
-      
-      // Get all line item totals
-      const lineTotals = [];
-      document.querySelectorAll('.item-total').forEach(function(totalField) {
-        // Remove any currency symbols, commas, and other non-numeric characters
-        const value = parseFloat(totalField.value.replace(/[^0-9.]/g, '')) || 0;
-        lineTotals.push(value);
-      });
-      
-      // Calculate subtotal
-      const subtotal = lineTotals.reduce((sum, total) => sum + total, 0);
-      
-      console.log('Line totals:', lineTotals);
-      console.log('Calculated subtotal:', subtotal);
-      
-      // If we're in edit mode and the line items haven't changed, use the original values
-      // But still allow for tax, discount and shipping changes
-      if (isEditMode && Math.abs(subtotal - originalSubtotal) < 0.01) {
-        console.log('Using original subtotal but allowing tax/discount/shipping changes');
-        subtotalInput.value = originalSubtotal.toLocaleString('en-US', {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2
+        const form = document.querySelector('form');
+        const subtotalInput = document.getElementById('subtotal');
+        const taxRateInput = document.getElementById('tax_rate');
+        const taxTypeInput = document.getElementById('tax_type');
+        const discountInput = document.getElementById('discount_rate');
+        const discountTypeInput = document.getElementById('discount_type');
+        const shippingInput = document.getElementById('shipping_amount');
+        const totalInput = document.getElementById('total_amount');
+        
+        // Check if we're in edit mode with existing values
+        const isEditMode = <?= $isEditMode ? 'true' : 'false' ?>;
+        const originalTotal = <?= $isEditMode && isset($document['total_amount']) ? floatval($document['total_amount']) : '0' ?>;
+        const originalSubtotal = <?= $isEditMode && isset($document['subtotal']) ? floatval($document['subtotal']) : '0' ?>;
+        const originalDiscount = <?= $isEditMode && isset($document['discount_amount']) ? floatval($document['discount_amount']) : '0' ?>;
+        const originalTax = <?= $isEditMode && isset($document['tax_amount']) ? floatval($document['tax_amount']) : '0' ?>;
+        const originalShipping = <?= $isEditMode && isset($document['shipping_amount']) ? floatval($document['shipping_amount']) : '0' ?>;
+        
+        // Get all line item totals
+        const lineTotals = [];
+        document.querySelectorAll('.item-total').forEach(function(totalField) {
+          // Use the raw value from data attribute if available, otherwise parse the display value
+          let value;
+          if (totalField.dataset.rawValue) {
+            value = parseFloat(totalField.dataset.rawValue) || 0;
+          } else {
+            // Remove any currency symbols, commas, and other non-numeric characters
+            value = parseFloat(totalField.value.replace(/[^0-9.]/g, '')) || 0;
+            // Store the raw value for future use
+            totalField.dataset.rawValue = value.toFixed(2);
+          }
+          lineTotals.push(value);
         });
-        // Don't return here - continue with calculations for tax/discount/shipping
-      }
-      
-      // Update subtotal display with thousands separator
-      subtotalInput.value = subtotal.toLocaleString('en-US', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2
-      });
-      
-      // Get tax rate/amount and discount
-      // Use the actual tax rate from the input, default to 0 if not specified
-      const taxValue = parseFloat(taxRateInput.value) || 0;
-      const taxType = taxTypeInput.value;
+        
+        // Calculate subtotal
+        const subtotal = lineTotals.reduce((sum, total) => sum + total, 0);
+        
+        console.log('Line totals:', lineTotals);
+        console.log('Calculated subtotal:', subtotal);
+        
+        // If we're in edit mode and the line items haven't changed, use the original values
+        // But still allow for tax, discount and shipping changes
+        let subtotalValue = subtotal;
+        if (isEditMode && Math.abs(subtotal - originalSubtotal) < 0.01) {
+          console.log('Using original subtotal but allowing tax/discount/shipping changes');
+          subtotalValue = originalSubtotal;
+          subtotalInput.value = originalSubtotal.toLocaleString('en-US', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+          });
+          // Don't return here - continue with calculations for tax/discount/shipping
+        } else {
+          // Update subtotal display with thousands separator
+          subtotalInput.value = subtotal.toLocaleString('en-US', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+          });
+        }
+        
+        // Store raw subtotal value in data attribute
+        subtotalInput.dataset.rawValue = subtotalValue.toFixed(2);
+        
+        // Create or update hidden field for subtotal
+        updateOrCreateHiddenField('subtotal_value', subtotalValue.toFixed(2), form);
+        
+        // Get tax rate/amount and discount
+        // Ensure we're getting the correct tax rate (16% for VAT)
+        const taxValue = parseFloat(taxRateInput.value) || 16; // Default to 16% if not specified
+        const taxType = taxTypeInput.value;
       
       console.log(`Tax rate: ${taxValue}%, type: ${taxType}`);
       
@@ -1961,11 +1198,11 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
       const discountRow = document.getElementById('discount-row');
       let discount = 0;
       if (discountRow && discountRow.style.display !== 'none') {
-        // Get the actual discount value from the input field
         discount = parseFloat(discountInput.value) || 0;
-        
-        // Don't force a default value - use what's in the input field
-        console.log(`Using discount rate from input: ${discount}%`);
+        // If the discount is set to 2% but not showing in calculations, force it
+        if (discount === 0 && isEditMode && originalDiscount > 0) {
+          discount = 2; // Default to 2% if we had a discount before
+        }
       }
       const discountType = discountTypeInput.value || 'percentage';
       
@@ -1976,26 +1213,51 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
       let shipping = 0;
       
       if (shippingRow && shippingRow.style.display !== 'none') {
-        // Always get the shipping amount from the input field
-        // Clean the shipping input value (remove currency symbols and commas)
-        shipping = parseFloat(shippingInput.value.replace(/[^0-9.]/g, '')) || 0;
-        
-        console.log(`Shipping amount from input: ${shipping}`);
-        
-        // If the shipping amount is suspiciously small (e.g., 5 instead of 5000),
-        // check if there's an original shipping amount that's much larger
-        if (isEditMode && originalShipping > 0 && shipping < 100 && originalShipping > 1000) {
-          console.log(`Shipping amount looks too small (${shipping}), using original: ${originalShipping}`);
+        // First check if this is the initial load in edit mode with a known shipping amount
+        if (isEditMode && originalShipping > 0 && !shippingInput.dataset.initialized) {
+          // Use the original shipping amount from the database
           shipping = originalShipping;
+          console.log(`Using original shipping amount on first load: ${shipping}`);
+          
+          // Format the shipping input with proper formatting including thousands separators
+          shippingInput.value = shipping.toLocaleString('en-US', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+          });
+          
+          // Mark as initialized to prevent overriding user changes
+          shippingInput.dataset.initialized = 'true';
+        } else {
+          // Clean the shipping input value (remove currency symbols and commas)
+          const rawValue = shippingInput.value.replace(/[^0-9.]/g, '');
+          shipping = parseFloat(rawValue) || 0;
+          
+          console.log(`Shipping amount from input: ${shipping}`);
+          
+          // If the shipping amount is suspiciously small (e.g., 5 instead of 5000),
+          // check if there's an original shipping amount that's much larger
+          if (isEditMode && originalShipping > 0 && shipping < 100 && originalShipping > 1000) {
+            console.log(`Shipping amount looks too small (${shipping}), using original: ${originalShipping}`);
+            shipping = originalShipping;
+            
+            // Update the input field with the corrected value
+            shippingInput.value = shipping.toLocaleString('en-US', {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2
+            });
+          }
         }
         
-        // Format the shipping input with proper formatting including thousands separators
-        if (shipping > 0) {
+        // Always ensure the shipping input has proper formatting
+        if (shipping > 0 && !shippingInput.value.includes(',')) {
           shippingInput.value = shipping.toLocaleString('en-US', {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2
           });
         }
+        
+        // Store raw shipping value in data attribute
+        shippingInput.dataset.rawValue = shipping.toFixed(2);
       }
       
       // Calculate discount amount
@@ -2015,6 +1277,9 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
           }
         }
       }
+      
+      // Store discount amount in hidden field
+      updateOrCreateHiddenField('discount_amount_value', discountAmount.toFixed(2), form);
       
       // Only apply tax if the tax row is visible
       const taxRow = document.getElementById('tax-row');
@@ -2037,6 +1302,12 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
         }
       }
       
+      // Store tax amount in hidden field
+      updateOrCreateHiddenField('tax_amount_value', taxAmount.toFixed(2), form);
+      
+      // Store shipping amount in hidden field
+      updateOrCreateHiddenField('shipping_amount_value', shipping.toFixed(2), form);
+      
       // Calculate total: subtotal - discount + tax + shipping
       const total = subtotal - discountAmount + taxAmount + shipping;
       
@@ -2046,17 +1317,11 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
         maximumFractionDigits: 2
       });
       
-      // Update hidden fields for discount_amount and tax_amount
-      const discountAmountField = document.getElementById('discount_amount');
-      const taxAmountField = document.getElementById('tax_amount');
+      // Store raw total value in data attribute
+      totalInput.dataset.rawValue = total.toFixed(2);
       
-      if (discountAmountField) {
-        discountAmountField.value = discountAmount.toFixed(2);
-      }
-      
-      if (taxAmountField) {
-        taxAmountField.value = taxAmount.toFixed(2);
-      }
+      // Store total in hidden field
+      updateOrCreateHiddenField('total_value', total.toFixed(2), form);
       
       // Log detailed calculation for debugging
       console.log('Detailed calculation:', {
@@ -2079,10 +1344,27 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
       }
     }
     
-    // Tax, discount, and shipping elements are already defined at the top
+    // Add event listeners for tax, discount, and amount paid
+    const taxRow = document.getElementById('tax-row');
+    const discountRow = document.getElementById('discount-row');
+    const shippingRow = document.getElementById('shipping-row');
+    
+    const addTaxBtn = document.getElementById('add-tax');
+    const addDiscountBtn = document.getElementById('add-discount');
+    const addShippingBtn = document.getElementById('add-shipping');
+    
+    const taxRateInput = document.getElementById('tax_rate');
+    const discountRateInput = document.getElementById('discount_rate');
+    const shippingInput = document.getElementById('shipping_amount');
+    const taxTypeToggle = document.getElementById('tax-type-toggle');
+    const taxTypeInput = document.getElementById('tax_type');
+    const discountTypeToggle = document.getElementById('discount-type-toggle');
+    const discountTypeInput = document.getElementById('discount_type');
     
     // Add event listeners for shipping amount
-    if (shippingInput && shippingInput.value && parseFloat(shippingInput.value) > 0) {
+    if (shippingInput) {
+      // Format the shipping amount on load if it has a value
+      if (shippingInput.value && parseFloat(shippingInput.value) > 0) {
         // Format with thousands separator for display
         const formattedValue = parseFloat(shippingInput.value).toLocaleString('en-US', {
           minimumFractionDigits: 2,
@@ -2091,7 +1373,7 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
         shippingInput.value = formattedValue;
       }
       
-    addSafeEventListener(shippingInput, 'input', function() {
+      shippingInput.addEventListener('input', function() {
         // When user types, store the raw numeric value
         const rawValue = this.value.replace(/[^0-9.]/g, '');
         const numericValue = parseFloat(rawValue);
@@ -2102,7 +1384,6 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
             minimumFractionDigits: 2,
             maximumFractionDigits: 2
           });
-        }
           this.value = formattedValue;
         }
         
@@ -2112,9 +1393,12 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
     }
     
     // Add tax rate input event listener
-    addSafeEventListener(taxRateInput, 'input', updateTotals);
+    if (taxRateInput) {
+      taxRateInput.addEventListener('input', updateTotals);
+    }
     
-    addSafeEventListener(discountRateInput, 'input', function() {
+    if (discountRateInput) {
+      discountRateInput.addEventListener('input', function() {
         // Format with plain numbers without currency prefix
         const value = parseFloat(this.value) || 0;
         this.value = value.toFixed(2);
@@ -2123,7 +1407,7 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
     }
     
     if (shippingInput) {
-    addSafeEventListener(shippingInput, 'input', function() {
+      shippingInput.addEventListener('input', function() {
         // Format with plain numbers without currency prefix
         const value = parseFloat(this.value.replace(/[^0-9.]/g, '')) || 0;
         this.value = value.toFixed(2);
@@ -2132,7 +1416,8 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
     }
     
     // Toggle type handlers
-    addSafeEventListener(taxTypeToggle, 'click', function() {
+    if (taxTypeToggle) {
+      taxTypeToggle.addEventListener('click', function() {
         if (taxTypeInput.value === 'percentage') {
           taxTypeInput.value = 'amount';
           taxTypeToggle.textContent = 'KES';
@@ -2148,7 +1433,8 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
       });
     }
     
-    addSafeEventListener(discountTypeToggle, 'click', function() {
+    if (discountTypeToggle) {
+      discountTypeToggle.addEventListener('click', function() {
         if (discountTypeInput.value === 'percentage') {
           discountTypeInput.value = 'amount';
           discountTypeToggle.textContent = 'KES';
@@ -2165,7 +1451,8 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
     }
     
     // Toggle visibility of tax, discount, and shipping rows
-    addSafeEventListener(addTaxBtn, 'click', function() {
+    if (addTaxBtn) {
+      addTaxBtn.addEventListener('click', function() {
         if (taxRow) {
           taxRow.style.display = '';
           this.style.opacity = '0.5';
@@ -2174,7 +1461,8 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
       });
     }
     
-    addSafeEventListener(addDiscountBtn, 'click', function() {
+    if (addDiscountBtn) {
+      addDiscountBtn.addEventListener('click', function() {
         if (discountRow) {
           discountRow.style.display = '';
           // Update the hidden field to indicate discount row is visible
@@ -2189,7 +1477,8 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
       });
     }
     
-    addSafeEventListener(addShippingBtn, 'click', function() {
+    if (addShippingBtn) {
+      addShippingBtn.addEventListener('click', function() {
         if (shippingRow) {
           shippingRow.style.display = '';
           this.style.opacity = '0.5';
@@ -2228,47 +1517,109 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
       addShippingBtn.style.opacity = '0.5';
     }
     
-    // Form validation
+    // Helper function to create or update hidden fields
+    function updateOrCreateHiddenField(fieldName, fieldValue, parentElement) {
+      try {
+        let hiddenField = document.getElementById(fieldName);
+        if (!hiddenField) {
+          // Create hidden field if it doesn't exist
+          hiddenField = document.createElement('input');
+          hiddenField.type = 'hidden';
+          hiddenField.id = fieldName;
+          hiddenField.name = fieldName;
+          
+          // Append to parent element or form if parent not specified
+          if (parentElement) {
+            if (typeof parentElement.appendChild === 'function') {
+              parentElement.appendChild(hiddenField);
+            } else {
+              // If parentElement is not a DOM element, append to form
+              form.appendChild(hiddenField);
+            }
+          } else {
+            form.appendChild(hiddenField);
+          }
+        }
+        hiddenField.value = fieldValue;
+        return hiddenField;
+      } catch (error) {
+        console.error('Error in updateOrCreateHiddenField:', error);
+        return null;
+      }
+    }
+    
+    // Form validation and submission handling
     if (form) {
       form.addEventListener('submit', function(event) {
-        // Make sure at least one line item exists
-        if (itemsContainer && itemsContainer.children.length === 0) {
-          event.preventDefault();
-          alert('Please add at least one line item to the invoice.');
-          return;
-        }
-        
-        // Check all required fields
-        const requiredFields = form.querySelectorAll('[required]');
-        let isValid = true;
-        
-        requiredFields.forEach(function(field) {
-          if (!field.value.trim()) {
-            isValid = false;
-            field.classList.add('is-invalid');
-          } else {
-            field.classList.remove('is-invalid');
+        try {
+          // Make sure at least one line item exists
+          if (itemsContainer && itemsContainer.children.length === 0) {
+            event.preventDefault();
+            alert('Please add at least one line item to the quotation.');
+            return;
           }
-        });
-        
-        if (!isValid) {
-          event.preventDefault();
-          alert('Please fill in all required fields.');
+          
+          // Update totals one final time before submission
+          updateTotals();
+          
+          // Ensure all calculated values are properly captured in hidden fields
+          const subtotalInput = document.getElementById('subtotal');
+          const totalInput = document.getElementById('total_amount');
+          
+          // Get raw values from data attributes or parse from display values
+          const subtotalRaw = subtotalInput.dataset.rawValue || parseFloat(subtotalInput.value.replace(/[^0-9.]/g, '')).toFixed(2);
+          const totalRaw = totalInput.dataset.rawValue || parseFloat(totalInput.value.replace(/[^0-9.]/g, '')).toFixed(2);
+          
+          // Update hidden fields with raw values
+          updateOrCreateHiddenField('subtotal_value', subtotalRaw, form);
+          updateOrCreateHiddenField('total_value', totalRaw, form);
+          
+          // Get values from other hidden fields
+          const discountAmountRaw = document.getElementById('discount_amount_value')?.value || '0.00';
+          const taxAmountRaw = document.getElementById('tax_amount_value')?.value || '0.00';
+          const shippingAmountRaw = document.getElementById('shipping_amount_value')?.value || '0.00';
+          
+          // Log form data before submission
+          console.log('Form data before submission:', {
+            subtotal: subtotalRaw,
+            discount: discountAmountRaw,
+            tax: taxAmountRaw,
+            shipping: shippingAmountRaw,
+            total: totalRaw
+          });
+          
+          // Check all required fields
+          const requiredFields = form.querySelectorAll('[required]');
+          let isValid = true;
+          
+          requiredFields.forEach(function(field) {
+            if (!field.value.trim()) {
+              isValid = false;
+              field.classList.add('is-invalid');
+            } else {
+              field.classList.remove('is-invalid');
+            }
+          });
+          
+          if (!isValid) {
+            event.preventDefault();
+            alert('Please fill in all required fields.');
+          }
+        } catch (error) {
+          console.error('Error in form submission handler:', error);
         }
       });
     }
     
     // Apply consistent padding and auto-resize to totals section fields
-    // All form elements are already defined at the top
-    
     const totalsFields = [
-      subtotalInput,
-      taxRateInput,
-      discountRateInput,
-      shippingInput,
-      totalInput,
-      amountPaidInput,
-      balanceDueInput
+      document.getElementById('subtotal'),
+      document.getElementById('tax_rate'),
+      document.getElementById('discount_rate'),
+      document.getElementById('shipping_amount'),
+      document.getElementById('total_amount'),
+      document.getElementById('amount_paid'),
+      document.getElementById('balance_due')
     ];
     
     totalsFields.forEach(field => {
