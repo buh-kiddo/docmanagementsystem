@@ -13,6 +13,11 @@
     
     <!-- Custom CSS -->
     <link rel="stylesheet" href="/Document_Management_System/assets/css/style.css">
+    <link rel="stylesheet" href="/Document_Management_System/assets/css/modern-cards.css">
+    
+    <?php if (isset($customCss)): ?>
+        <?= $customCss ?>
+    <?php endif; ?>
     
     <?php if (isset($extraStyles)): ?>
         <?= $extraStyles ?>

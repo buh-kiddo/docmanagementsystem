@@ -68,13 +68,9 @@ ob_start();
 </div>
 
 <!-- Users List -->
-<div class="card shadow-sm mt-4">
-    <div class="card-header bg-light d-flex justify-content-between align-items-center py-2">
-        <div>
-            <i class="fas fa-users me-1 text-primary"></i>
-            <span class="fw-bold">Users List</span>
-            <span class="ms-2 text-muted small">(<?= count($users) ?> total)</span>
-        </div>
+<div class="table-card mt-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5><i class="fas fa-users"></i> Users List <span class="ms-2 text-muted small">(<?= count($users) ?> total)</span></h5>
         <div>
             <div class="btn-group btn-group-sm" role="group" aria-label="View options">
                 <button type="button" class="btn btn-outline-secondary active" id="table-view-btn">
@@ -88,36 +84,47 @@ ob_start();
     </div>
     <div class="card-body p-0">
         <?php if (empty($users)): ?>
-            <div class="alert alert-info m-3">
-                <i class="fas fa-info-circle me-2"></i>
-                No users found. <?php if (empty($_GET)): ?><a href="/Document_Management_System/users/create.php" class="alert-link">Create your first user</a>.<?php endif; ?>
+            <div class="empty-state m-4">
+                <div class="empty-state-icon">
+                    <i class="fas fa-users"></i>
+                </div>
+                <div class="empty-state-content">
+                    <h6>No Users Found</h6>
+                    <p>
+                        <?php if (empty($_GET)): ?>
+                            You haven't added any users yet. <a href="/Document_Management_System/users/create.php">Create your first user</a> to get started.
+                        <?php else: ?>
+                            No users match your current filters. <a href="/Document_Management_System/users.php?action=index">Clear all filters</a> to see all users.
+                        <?php endif; ?>
+                    </p>
+                </div>
             </div>
         <?php else: ?>
             <!-- Table View -->
             <div class="table-responsive" id="table-view">
-                <table class="table table-hover table-striped mb-0">
-                    <thead class="table-light">
+                <table class="modern-table">
+                    <thead>
                         <tr>
-                            <th class="ps-3" style="width: 15%">Username</th>
-                            <th style="width: 15%">Name</th>
-                            <th style="width: 20%">Email</th>
-                            <th style="width: 20%">Roles</th>
-                            <th style="width: 10%">Status</th>
-                            <th style="width: 10%">Last Login</th>
-                            <th class="text-end pe-3" style="width: 10%">Actions</th>
+                            <th width="15%"><i class="fas fa-user me-1"></i> Username</th>
+                            <th width="20%"><i class="fas fa-id-card me-1"></i> Name</th>
+                            <th width="20%"><i class="fas fa-envelope me-1"></i> Email</th>
+                            <th width="12%"><i class="fas fa-user-tag me-1"></i> Role</th>
+                            <th width="10%"><i class="fas fa-toggle-on me-1"></i> Status</th>
+                            <th width="13%"><i class="fas fa-clock me-1"></i> Last Login</th>
+                            <th width="10%" class="text-center"><i class="fas fa-cog me-1"></i> Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php foreach ($users as $user): ?>
                             <tr>
-                                <td class="ps-3">
-                                    <a href="/Document_Management_System/users/view.php?id=<?= $user['id'] ?>" class="text-decoration-none fw-medium">
+                                <td>
+                                    <a href="/Document_Management_System/users/view.php?id=<?= $user['id'] ?>" class="fw-medium">
                                         <?= htmlspecialchars($user['username']) ?>
                                     </a>
                                 </td>
-                                <td><?= htmlspecialchars($user['first_name'] . ' ' . $user['last_name']) ?></td>
+                                <td><?= !empty($user['first_name'] . $user['last_name']) ? htmlspecialchars($user['first_name'] . ' ' . $user['last_name']) : '<span class="text-muted fst-italic">Not specified</span>' ?></td>
                                 <td>
-                                    <a href="mailto:<?= htmlspecialchars($user['email']) ?>" class="text-decoration-none text-muted">
+                                    <a href="mailto:<?= htmlspecialchars($user['email']) ?>">
                                         <?= htmlspecialchars($user['email']) ?>
                                     </a>
                                 </td>
@@ -128,13 +135,13 @@ ob_start();
                                                 $badgeClass = 'bg-secondary';
                                                 if ($role['name'] === 'admin') $badgeClass = 'bg-danger';
                                                 elseif ($role['name'] === 'manager') $badgeClass = 'bg-success';
-                                                elseif ($role['name'] === 'user') $badgeClass = 'bg-info';
+                                                elseif ($role['name'] === 'user') $badgeClass = 'bg-primary';
                                                 elseif ($role['name'] === 'auditor') $badgeClass = 'bg-warning text-dark';
                                             ?>
-                                            <span class="badge <?= $badgeClass ?> me-1"><?= htmlspecialchars($role['name']) ?></span>
+                                            <span class="badge rounded-pill <?= $badgeClass ?> me-1"><?= htmlspecialchars($role['name']) ?></span>
                                         <?php endforeach; ?>
                                     <?php else: ?>
-                                        <span class="text-muted fst-italic">No roles assigned</span>
+                                        <span class="text-muted fst-italic">None</span>
                                     <?php endif; ?>
                                 </td>
                                 <td>
@@ -144,7 +151,7 @@ ob_start();
                                             <?= $user['status'] === 'active' ? 'checked' : '' ?> 
                                             <?= $user['id'] == Auth::getUserId() ? 'disabled' : '' ?>>
                                         <label class="form-check-label" for="statusToggle<?= $user['id'] ?>">
-                                            <span class="status-text <?= $user['status'] === 'active' ? 'text-success' : 'text-danger' ?>" data-status="<?= $user['status'] ?>">
+                                            <span class="badge rounded-pill <?= $user['status'] === 'active' ? 'bg-success' : 'bg-secondary' ?>" data-status="<?= $user['status'] ?>">
                                                 <?= ucfirst($user['status']) ?>
                                             </span>
                                         </label>
@@ -159,28 +166,19 @@ ob_start();
                                         <span class="text-muted fst-italic">Never</span>
                                     <?php endif; ?>
                                 </td>
-                                <td class="text-end pe-3 position-relative">
-                                    <div class="dropup action-dropdown">
-                                        <button class="btn btn-sm btn-primary dropdown-toggle" type="button" id="actionDropdown<?= $user['id'] ?>" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
-                                            <i class="fas fa-cog me-1"></i> Actions
-                                        </button>
-                                        <ul class="dropdown-menu dropdown-menu-end shadow-sm" aria-labelledby="actionDropdown<?= $user['id'] ?>">
-                                            <li><a class="dropdown-item d-flex align-items-center" href="/Document_Management_System/users.php?action=view&id=<?= $user['id'] ?>">
-                                                <i class="fas fa-eye me-2 text-primary"></i>
-                                                <span>View Profile</span>
-                                            </a></li>
-                                            <li><a class="dropdown-item d-flex align-items-center" href="/Document_Management_System/users.php?action=edit&id=<?= $user['id'] ?>">
-                                                <i class="fas fa-edit me-2 text-warning"></i>
-                                                <span>Edit User</span>
-                                            </a></li>
-                                            <?php if ($user['id'] != Auth::getUserId()): ?>
-                                                <li><hr class="dropdown-divider"></li>
-                                                <li><a class="dropdown-item d-flex align-items-center text-danger" href="/Document_Management_System/users.php?action=delete&id=<?= $user['id'] ?>" onclick="return confirmDelete('Are you sure you want to delete this user?');">
-                                                    <i class="fas fa-trash me-2"></i>
-                                                    <span>Delete User</span>
-                                                </a></li>
-                                            <?php endif; ?>
-                                        </ul>
+                                <td class="text-center">
+                                    <div class="d-flex gap-1 justify-content-center">
+                                        <a href="/Document_Management_System/users.php?action=view&id=<?= $user['id'] ?>" class="btn btn-sm btn-primary" title="View Profile">
+                                            <i class="fas fa-eye"></i>
+                                        </a>
+                                        <a href="/Document_Management_System/users.php?action=edit&id=<?= $user['id'] ?>" class="btn btn-sm btn-outline-primary" title="Edit User">
+                                            <i class="fas fa-edit"></i>
+                                        </a>
+                                        <?php if ($user['id'] != Auth::getUserId()): ?>
+                                            <a href="/Document_Management_System/users.php?action=delete&id=<?= $user['id'] ?>" class="btn btn-sm btn-outline-danger" onclick="return confirmDelete('Are you sure you want to delete this user?');" title="Delete User">
+                                                <i class="fas fa-trash"></i>
+                                            </a>
+                                        <?php endif; ?>
                                     </div>
                                 </td>
                             </tr>
@@ -193,66 +191,73 @@ ob_start();
             <div class="row g-3 p-3 d-none" id="card-view">
                 <?php foreach ($users as $user): ?>
                     <div class="col-md-6 col-lg-4">
-                        <div class="card h-100">
-                            <div class="card-header d-flex justify-content-between align-items-center">
-                                <span class="fw-bold"><?= htmlspecialchars($user['username']) ?></span>
-                                <div class="form-check form-switch" data-user-id="<?= $user['id'] ?>">
-                                    <input class="form-check-input status-toggle" type="checkbox" role="switch" 
-                                        id="cardStatusToggle<?= $user['id'] ?>" 
-                                        <?= $user['status'] === 'active' ? 'checked' : '' ?> 
-                                        <?= $user['id'] == Auth::getUserId() ? 'disabled' : '' ?>>
-                                    <span class="status-text visually-hidden" data-status="<?= $user['status'] ?>">
-                                        <?= ucfirst($user['status']) ?>
-                                    </span>
+                        <div class="modern-card h-100">
+                            <h5 class="d-flex justify-content-between align-items-center mb-3">
+                                <span><?= htmlspecialchars($user['username']) ?></span>
+                                <span class="badge rounded-pill <?= $user['status'] === 'active' ? 'bg-success' : 'bg-secondary' ?>" data-status="<?= $user['status'] ?>">
+                                    <?= ucfirst($user['status']) ?>
+                                </span>
+                            </h5>
+                            
+                            <div class="field-item">
+                                <div class="field-icon"><i class="fas fa-id-card"></i></div>
+                                <div class="field-content">
+                                    <div class="field-label">Full Name</div>
+                                    <div class="field-value"><?= !empty($user['first_name'] . $user['last_name']) ? htmlspecialchars($user['first_name'] . ' ' . $user['last_name']) : '<span class="text-muted fst-italic">Not specified</span>' ?></div>
                                 </div>
                             </div>
-                            <div class="card-body">
-                                <h6 class="card-title"><?= htmlspecialchars($user['first_name'] . ' ' . $user['last_name']) ?></h6>
-                                <p class="card-text small mb-1">
-                                    <i class="fas fa-envelope text-muted me-2"></i>
-                                    <a href="mailto:<?= htmlspecialchars($user['email']) ?>" class="text-decoration-none text-muted">
-                                        <?= htmlspecialchars($user['email']) ?>
-                                    </a>
-                                </p>
-                                <p class="card-text small mb-2">
-                                    <i class="fas fa-clock text-muted me-2"></i>
-                                    Last login: <?= $user['last_login'] ? date('M d, Y', strtotime($user['last_login'])) : 'Never' ?>
-                                </p>
-                                <div class="mb-2">
-                                    <?php if (!empty($user['roles'])): ?>
-                                        <?php foreach ($user['roles'] as $index => $role): ?>
-                                            <?php 
-                                                $badgeClass = 'bg-secondary';
-                                                if ($role['name'] === 'admin') $badgeClass = 'bg-danger';
-                                                elseif ($role['name'] === 'manager') $badgeClass = 'bg-success';
-                                                elseif ($role['name'] === 'user') $badgeClass = 'bg-info';
-                                                elseif ($role['name'] === 'auditor') $badgeClass = 'bg-warning text-dark';
-                                            ?>
-                                            <span class="badge <?= $badgeClass ?> me-1"><?= htmlspecialchars($role['name']) ?></span>
-                                        <?php endforeach; ?>
-                                    <?php else: ?>
-                                        <span class="text-muted fst-italic">No roles assigned</span>
-                                    <?php endif; ?>
+                            
+                            <div class="field-item">
+                                <div class="field-icon"><i class="fas fa-envelope"></i></div>
+                                <div class="field-content">
+                                    <div class="field-label">Email</div>
+                                    <div class="field-value"><a href="mailto:<?= htmlspecialchars($user['email']) ?>"><?= htmlspecialchars($user['email']) ?></a></div>
                                 </div>
                             </div>
-                            <div class="card-footer bg-transparent">
-                                <div class="btn-group btn-group-sm w-100">
-                                    <a href="/Document_Management_System/users.php?action=view&id=<?= $user['id'] ?>" class="btn btn-primary">
-                                        <i class="fas fa-eye me-1"></i> View
-                                    </a>
-                                    <a href="/Document_Management_System/users.php?action=edit&id=<?= $user['id'] ?>" class="btn btn-warning text-white">
-                                        <i class="fas fa-edit me-1"></i> Edit
-                                    </a>
-                                    <?php if ($user['id'] != Auth::getUserId()): ?>
-                                        <a href="/Document_Management_System/users.php?action=delete&id=<?= $user['id'] ?>" class="btn btn-danger" onclick="return confirmDelete('Are you sure you want to delete this user?');">
-                                            <i class="fas fa-trash me-1"></i> Delete
-                                        </a>
-                                    <?php else: ?>
-                                        <button class="btn btn-outline-secondary" disabled>
-                                            <i class="fas fa-trash me-1"></i> Delete
-                                        </button>
-                                    <?php endif; ?>
+                            
+                            <div class="field-item">
+                                <div class="field-icon"><i class="fas fa-user-tag"></i></div>
+                                <div class="field-content">
+                                    <div class="field-label">Roles</div>
+                                    <div class="field-value">
+                                        <?php if (!empty($user['roles'])): ?>
+                                            <?php foreach ($user['roles'] as $index => $role): ?>
+                                                <?php 
+                                                    $badgeClass = 'bg-secondary';
+                                                    if ($role['name'] === 'admin') $badgeClass = 'bg-danger';
+                                                    elseif ($role['name'] === 'manager') $badgeClass = 'bg-success';
+                                                    elseif ($role['name'] === 'user') $badgeClass = 'bg-primary';
+                                                    elseif ($role['name'] === 'auditor') $badgeClass = 'bg-warning text-dark';
+                                                ?>
+                                                <span class="badge rounded-pill <?= $badgeClass ?> me-1"><?= htmlspecialchars($role['name']) ?></span>
+                                            <?php endforeach; ?>
+                                        <?php else: ?>
+                                            <span class="text-muted fst-italic">None assigned</span>
+                                        <?php endif; ?>
+                                    </div>
                                 </div>
+                            </div>
+                            
+                            <div class="field-item">
+                                <div class="field-icon"><i class="fas fa-clock"></i></div>
+                                <div class="field-content">
+                                    <div class="field-label">Last Login</div>
+                                    <div class="field-value"><?= $user['last_login'] ? date('M d, Y', strtotime($user['last_login'])) : '<span class="text-muted fst-italic">Never</span>' ?></div>
+                                </div>
+                            </div>
+                            
+                            <div class="d-flex gap-2 mt-3 pt-3 border-top">
+                                <a href="/Document_Management_System/users.php?action=view&id=<?= $user['id'] ?>" class="btn btn-sm btn-primary">
+                                    <i class="fas fa-eye me-1"></i> View
+                                </a>
+                                <a href="/Document_Management_System/users.php?action=edit&id=<?= $user['id'] ?>" class="btn btn-sm btn-outline-primary">
+                                    <i class="fas fa-edit me-1"></i> Edit
+                                </a>
+                                <?php if ($user['id'] != Auth::getUserId()): ?>
+                                    <a href="/Document_Management_System/users.php?action=delete&id=<?= $user['id'] ?>" class="btn btn-sm btn-outline-danger ms-auto" onclick="return confirmDelete('Are you sure you want to delete this user?');">
+                                        <i class="fas fa-trash me-1"></i> Delete
+                                    </a>
+                                <?php endif; ?>
                             </div>
                         </div>
                     </div>

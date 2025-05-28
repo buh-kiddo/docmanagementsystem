@@ -810,35 +810,211 @@ class Document extends Model {
             $companyId = Auth::getCompanyId();
         }
         
-        // Get current date in DDMMYY format
-        $datePrefix = date('dmy');
+        $year = date('Y');
+        $month = date('m');
+        $day = date('d');
+        $dateCode = $day . $month . substr($year, 2, 2); // Format: DDMMYY
         
-        // Find the maximum sequence number for this company, prefix, and date
-        $sql = "SELECT MAX(CAST(SUBSTRING_INDEX(document_number, '-', -1) AS UNSIGNED)) as max_sequence "
-             . "FROM {$this->table} "
-             . "WHERE document_number LIKE ? "
-             . "AND company_id = ? ";
+        // Get the highest number for this prefix and date code
+        $sql = "SELECT document_number FROM {$this->table} 
+               WHERE document_number LIKE ? 
+               ORDER BY CAST(SUBSTRING_INDEX(document_number, '-', -1) AS UNSIGNED) DESC 
+               LIMIT 1";
         
-        $searchPattern = $prefix . '-' . $datePrefix . '-%';
+        $pattern = "{$prefix}-{$dateCode}-%";
         $stmt = $this->db->prepare($sql);
-        $stmt->bind_param('si', $searchPattern, $companyId);
+        $stmt->bind_param('s', $pattern);
+        $stmt->execute();
+        $result = $stmt->get_result();
+        
+        if ($result->num_rows > 0) {
+            $row = $result->fetch_assoc();
+            $lastNumber = $row['document_number'];
+            $parts = explode('-', $lastNumber);
+            $sequence = (int)end($parts) + 1;
+        } else {
+            $sequence = 1;
+        }
+        
+        // Format the sequence number with leading zeros
+        $sequenceFormatted = str_pad($sequence, 3, '0', STR_PAD_LEFT);
+        $documentNumber = "{$prefix}-{$dateCode}-{$sequenceFormatted}";
+        
+        return $documentNumber;
+    }
+    
+    /**
+     * Get documents created by a specific user
+     * 
+     * @param int $userId The user ID
+     * @param string $orderBy Order by clause (default: created_at DESC)
+     * @param int $limit Maximum number of documents to return (default: 10)
+     * @return array The documents created by the user
+     */
+    public function getDocumentsByUser($userId, $orderBy = 'created_at DESC', $limit = 10) {
+        $query = "SELECT d.*, dt.name as document_type_name, c.name as client_name 
+                 FROM {$this->table} d
+                 LEFT JOIN document_types dt ON d.document_type_id = dt.id
+                 LEFT JOIN clients c ON d.client_id = c.id
+                 WHERE d.user_id = ?
+                 ORDER BY {$orderBy}
+                 LIMIT ?";
+                 
+        $stmt = $this->db->prepare($query);
+        $stmt->bind_param("ii", $userId, $limit);
+        $stmt->execute();
+        $result = $stmt->get_result();
+        
+        $documents = [];
+        while ($row = $result->fetch_assoc()) {
+            $documents[] = $row;
+        }
+        
+        return $documents;
+    }
+    
+    /**
+     * Get document statistics for reporting
+     * 
+     * @param int $companyId The company ID
+     * @param string $startDate Start date for filtering (format: Y-m-d)
+     * @param string $endDate End date for filtering (format: Y-m-d)
+     * @param int|null $documentTypeId Document type ID for filtering (optional)
+     * @param string|null $status Document status for filtering (optional)
+     * @return array Statistics data including counts and chart data
+     */
+    public function getDocumentStatistics($companyId, $startDate = null, $endDate = null, $documentTypeId = null, $status = null) {
+        // Initialize the result array
+        $stats = [
+            'total_count' => 0,
+            'status_counts' => [
+                'draft' => 0,
+                'pending_approval' => 0,
+                'approved' => 0,
+                'rejected' => 0,
+                'archived' => 0
+            ],
+            'type_counts' => [],
+            'monthly_trend' => [],
+            'status_trend' => []
+        ];
+        
+        // Base SQL for filtering with table alias
+        $whereClause = "WHERE d.company_id = ? AND d.created_at BETWEEN ? AND ?";
+        $params = [$companyId, $startDate . ' 00:00:00', $endDate . ' 23:59:59'];
+        $types = 'iss';
+        
+        // Add document type filter if specified
+        if ($documentTypeId) {
+            $whereClause .= " AND d.document_type_id = ?";
+            $params[] = $documentTypeId;
+            $types .= 'i';
+        }
+        
+        // Add status filter if specified
+        if ($status) {
+            $whereClause .= " AND d.status = ?";
+            $params[] = $status;
+            $types .= 's';
+        }
+        
+        // 1. Get total document count
+        $sql = "SELECT COUNT(*) as count FROM {$this->table} d {$whereClause}";
+        $stmt = $this->db->prepare($sql);
+        $stmt->bind_param($types, ...$params);
         $stmt->execute();
         $result = $stmt->get_result();
         $row = $result->fetch_assoc();
+        $stats['total_count'] = $row['count'];
         
-        // If we found a sequence number, increment it; otherwise start at 1
-        if ($row && !is_null($row['max_sequence'])) {
-            $nextSequence = (int)$row['max_sequence'] + 1;
-        } else {
-            $nextSequence = 1;
+        // 2. Get counts by status
+        $sql = "SELECT d.status, COUNT(*) as count FROM {$this->table} d {$whereClause} GROUP BY d.status";
+        $stmt = $this->db->prepare($sql);
+        $stmt->bind_param($types, ...$params);
+        $stmt->execute();
+        $result = $stmt->get_result();
+        
+        while ($row = $result->fetch_assoc()) {
+            $status = $row['status'];
+            if (isset($stats['status_counts'][$status])) {
+                $stats['status_counts'][$status] = $row['count'];
+            }
         }
         
-        // Format the sequence number with leading zeros (always 3 digits)
-        $formattedSequence = str_pad($nextSequence, 3, '0', STR_PAD_LEFT);
+        // 3. Get counts by document type
+        $sql = "SELECT dt.id, dt.name, COUNT(d.id) as count 
+                FROM {$this->table} d
+                JOIN document_types dt ON d.document_type_id = dt.id
+                {$whereClause}
+                GROUP BY dt.id, dt.name";
+        $stmt = $this->db->prepare($sql);
+        $stmt->bind_param($types, ...$params);
+        $stmt->execute();
+        $result = $stmt->get_result();
         
-        // Combine all parts to create the final document number in format PREFIX-DDMMYY-001
-        $documentNumber = $prefix . '-' . $datePrefix . '-' . $formattedSequence;
+        while ($row = $result->fetch_assoc()) {
+            $stats['type_counts'][] = [
+                'id' => $row['id'],
+                'name' => $row['name'],
+                'count' => $row['count']
+            ];
+        }
         
-        return $documentNumber;
+        // 4. Get monthly trend data
+        $sql = "SELECT 
+                    DATE_FORMAT(d.created_at, '%Y-%m') as month,
+                    COUNT(*) as count
+                FROM {$this->table} d
+                {$whereClause}
+                GROUP BY DATE_FORMAT(d.created_at, '%Y-%m')
+                ORDER BY month ASC";
+        $stmt = $this->db->prepare($sql);
+        $stmt->bind_param($types, ...$params);
+        $stmt->execute();
+        $result = $stmt->get_result();
+        
+        while ($row = $result->fetch_assoc()) {
+            $stats['monthly_trend'][] = [
+                'month' => $row['month'],
+                'count' => $row['count']
+            ];
+        }
+        
+        // 5. Get monthly trend data by status
+        $sql = "SELECT 
+                    DATE_FORMAT(d.created_at, '%Y-%m') as month,
+                    d.status,
+                    COUNT(*) as count
+                FROM {$this->table} d
+                {$whereClause}
+                GROUP BY DATE_FORMAT(d.created_at, '%Y-%m'), d.status
+                ORDER BY month ASC, d.status";
+        $stmt = $this->db->prepare($sql);
+        $stmt->bind_param($types, ...$params);
+        $stmt->execute();
+        $result = $stmt->get_result();
+        
+        while ($row = $result->fetch_assoc()) {
+            if (!isset($stats['status_trend'][$row['month']])) {
+                $stats['status_trend'][$row['month']] = [
+                    'month' => $row['month'],
+                    'draft' => 0,
+                    'pending_approval' => 0,
+                    'approved' => 0,
+                    'rejected' => 0,
+                    'archived' => 0
+                ];
+            }
+            
+            $status = $row['status'];
+            if (isset($stats['status_trend'][$row['month']][$status])) {
+                $stats['status_trend'][$row['month']][$status] = $row['count'];
+            }
+        }
+        
+        // Convert status_trend from associative array to indexed array for easier use in JavaScript
+        $stats['status_trend'] = array_values($stats['status_trend']);
+        
+        return $stats;
     }
 }

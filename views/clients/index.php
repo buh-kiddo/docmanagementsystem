@@ -57,13 +57,9 @@ ob_start();
 </div>
 
 <!-- Clients List -->
-<div class="card shadow-sm mt-4">
-    <div class="card-header bg-light d-flex justify-content-between align-items-center py-2">
-        <div>
-            <i class="fas fa-building me-1 text-primary"></i>
-            <span class="fw-bold">Clients List</span>
-            <span class="ms-2 text-muted small">(<?= count($clients) ?> total)</span>
-        </div>
+<div class="table-card mt-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5><i class="fas fa-building"></i> Clients List <span class="ms-2 text-muted small">(<?= count($clients) ?> total)</span></h5>
         <div>
             <div class="btn-group btn-group-sm" role="group" aria-label="View options">
                 <button type="button" class="btn btn-outline-secondary active" id="table-view-btn">
@@ -77,63 +73,76 @@ ob_start();
     </div>
     <div class="card-body p-0">
         <?php if (empty($clients)): ?>
-            <div class="alert alert-info m-3">
-                No clients found. <?php if (empty($_GET)): ?><a href="/Document_Management_System/clients/create.php" class="alert-link">Create your first client</a>.<?php endif; ?>
+            <div class="empty-state m-4">
+                <div class="empty-state-icon">
+                    <i class="fas fa-building"></i>
+                </div>
+                <div class="empty-state-content">
+                    <h6>No Clients Found</h6>
+                    <p>
+                        <?php if (empty($_GET)): ?>
+                            You haven't added any clients yet. <a href="/Document_Management_System/clients/create.php">Create your first client</a> to get started.
+                        <?php else: ?>
+                            No clients match your current filters. <a href="/Document_Management_System/clients.php?action=index">Clear all filters</a> to see all clients.
+                        <?php endif; ?>
+                    </p>
+                </div>
             </div>
         <?php else: ?>
             <!-- Table View -->
             <div class="table-responsive" id="table-view">
-                <table class="table table-hover table-striped mb-0">
-                    <thead class="table-light">
+                <table class="modern-table">
+                    <thead>
                         <tr>
-                            <th class="ps-3" style="width: 20%">Name</th>
-                            <th style="width: 15%">Contact Person</th>
-                            <th style="width: 20%">Email</th>
-                            <th style="width: 15%">Phone</th>
-                            <th style="width: 10%">Documents</th>
-                            <th style="width: 10%" class="text-end">Actions</th>
+                            <th width="18%"><i class="fas fa-building me-1"></i> Name</th>
+                            <th width="15%"><i class="fas fa-user me-1"></i> Contact</th>
+                            <th width="22%"><i class="fas fa-envelope me-1"></i> Email</th>
+                            <th width="15%"><i class="fas fa-phone me-1"></i> Phone</th>
+                            <th width="10%"><i class="fas fa-toggle-on me-1"></i> Status</th>
+                            <th width="8%" class="text-center"><i class="fas fa-file-alt me-1"></i> Docs</th>
+                            <th width="12%" class="text-center"><i class="fas fa-cog me-1"></i> Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php foreach ($clients as $client): ?>
                             <tr>
-                                <td class="ps-3">
-                                    <a href="/Document_Management_System/clients.php?action=view&id=<?= $client['id'] ?>" class="text-decoration-none fw-medium">
+                                <td>
+                                    <a href="/Document_Management_System/clients.php?action=view&id=<?= $client['id'] ?>" class="fw-medium">
                                         <?= htmlspecialchars($client['name']) ?>
                                     </a>
                                 </td>
-                                <td><?= htmlspecialchars($client['contact_person'] ?? '-') ?></td>
-                                <td><?= htmlspecialchars($client['email'] ?? '-') ?></td>
-                                <td><?= htmlspecialchars($client['phone'] ?? '-') ?></td>
+                                <td><?= !empty($client['contact_person']) ? htmlspecialchars($client['contact_person']) : '<span class="text-muted fst-italic">Not specified</span>' ?></td>
+                                <td><?= !empty($client['email']) ? htmlspecialchars($client['email']) : '<span class="text-muted fst-italic">Not specified</span>' ?></td>
+                                <td><?= !empty($client['phone']) ? htmlspecialchars($client['phone']) : '<span class="text-muted fst-italic">Not specified</span>' ?></td>
                                 <td>
-                                    <?php if (isset($client['document_count'])): ?>
-                                        <span class="badge bg-info"><?= $client['document_count'] ?></span>
+                                    <?php if (!empty($client['status'])): ?>
+                                        <span class="badge rounded-pill <?= $client['status'] === 'active' ? 'bg-success' : 'bg-secondary' ?>">
+                                            <?= ucfirst($client['status']) ?>
+                                        </span>
                                     <?php else: ?>
-                                        <span class="badge bg-secondary">0</span>
+                                        <span class="badge rounded-pill bg-secondary">Unknown</span>
                                     <?php endif; ?>
                                 </td>
-                                <td class="text-end pe-3 position-relative">
-                                    <div class="dropup action-dropdown">
-                                        <button class="btn btn-sm btn-primary dropdown-toggle" type="button" id="actionDropdown<?= $client['id'] ?>" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
-                                            <i class="fas fa-cog me-1"></i> Actions
-                                        </button>
-                                        <ul class="dropdown-menu dropdown-menu-end shadow-sm" aria-labelledby="actionDropdown<?= $client['id'] ?>">
-                                            <li><a class="dropdown-item d-flex align-items-center" href="/Document_Management_System/clients.php?action=view&id=<?= $client['id'] ?>">
-                                                <i class="fas fa-eye me-2 text-primary"></i>
-                                                <span>View Client</span>
-                                            </a></li>
-                                            <li><a class="dropdown-item d-flex align-items-center" href="/Document_Management_System/clients.php?action=edit&id=<?= $client['id'] ?>">
-                                                <i class="fas fa-edit me-2 text-warning"></i>
-                                                <span>Edit Client</span>
-                                            </a></li>
-                                            <?php if (Auth::isAdmin() || Auth::isManager()): ?>
-                                                <li><hr class="dropdown-divider"></li>
-                                                <li><a class="dropdown-item d-flex align-items-center text-danger" href="/Document_Management_System/clients.php?action=delete&id=<?= $client['id'] ?>" onclick="return confirmDelete('Are you sure you want to delete this client?');">
-                                                    <i class="fas fa-trash me-2"></i>
-                                                    <span>Delete Client</span>
-                                                </a></li>
-                                            <?php endif; ?>
-                                        </ul>
+                                <td class="text-center">
+                                    <?php if (!empty($client['document_count'])): ?>
+                                        <span class="badge rounded-pill bg-primary"><?= $client['document_count'] ?></span>
+                                    <?php else: ?>
+                                        <span class="badge rounded-pill bg-secondary">0</span>
+                                    <?php endif; ?>
+                                </td>
+                                <td class="text-center">
+                                    <div class="d-flex gap-1 justify-content-center">
+                                        <a href="/Document_Management_System/clients.php?action=view&id=<?= $client['id'] ?>" class="btn btn-sm btn-primary" title="View Client">
+                                            <i class="fas fa-eye"></i>
+                                        </a>
+                                        <a href="/Document_Management_System/clients.php?action=edit&id=<?= $client['id'] ?>" class="btn btn-sm btn-outline-primary" title="Edit Client">
+                                            <i class="fas fa-edit"></i>
+                                        </a>
+                                        <?php if (Auth::isAdmin() || Auth::isManager()): ?>
+                                            <a href="/Document_Management_System/clients.php?action=delete&id=<?= $client['id'] ?>" class="btn btn-sm btn-outline-danger" onclick="return confirmDelete('Are you sure you want to delete this client?');" title="Delete Client">
+                                                <i class="fas fa-trash"></i>
+                                            </a>
+                                        <?php endif; ?>
                                     </div>
                                 </td>
                             </tr>
@@ -146,47 +155,62 @@ ob_start();
             <div class="row g-3 p-3 d-none" id="card-view">
                 <?php foreach ($clients as $client): ?>
                     <div class="col-md-6 col-lg-4">
-                        <div class="card h-100">
-                            <div class="card-header d-flex justify-content-between align-items-center">
-                                <span class="fw-bold"><?= htmlspecialchars($client['name']) ?></span>
-                                <?php if (isset($client['document_count'])): ?>
-                                    <span class="badge bg-info"><?= $client['document_count'] ?> docs</span>
+                        <div class="modern-card h-100">
+                            <h5 class="d-flex justify-content-between align-items-center mb-3">
+                                <span><?= htmlspecialchars($client['name']) ?></span>
+                                <?php if (!empty($client['document_count'])): ?>
+                                    <span class="badge rounded-pill bg-primary"><?= $client['document_count'] ?> docs</span>
                                 <?php else: ?>
-                                    <span class="badge bg-secondary">0 docs</span>
+                                    <span class="badge rounded-pill bg-secondary">0 docs</span>
                                 <?php endif; ?>
-                            </div>
-                            <div class="card-body">
-                                <p class="card-text mb-1">
-                                    <i class="fas fa-user me-2 text-muted"></i>
-                                    <?= htmlspecialchars($client['contact_person'] ?? 'No contact person') ?>
-                                </p>
-                                <p class="card-text mb-1">
-                                    <i class="fas fa-envelope me-2 text-muted"></i>
-                                    <?= htmlspecialchars($client['email'] ?? 'No email') ?>
-                                </p>
-                                <p class="card-text mb-1">
-                                    <i class="fas fa-phone me-2 text-muted"></i>
-                                    <?= htmlspecialchars($client['phone'] ?? 'No phone') ?>
-                                </p>
-                            </div>
-                            <div class="card-footer bg-transparent">
-                                <div class="btn-group btn-group-sm w-100">
-                                    <a href="/Document_Management_System/clients.php?action=view&id=<?= $client['id'] ?>" class="btn btn-primary">
-                                        <i class="fas fa-eye me-1"></i> View
-                                    </a>
-                                    <a href="/Document_Management_System/clients.php?action=edit&id=<?= $client['id'] ?>" class="btn btn-warning text-white">
-                                        <i class="fas fa-edit me-1"></i> Edit
-                                    </a>
-                                    <?php if (Auth::isAdmin() || Auth::isManager()): ?>
-                                        <a href="/Document_Management_System/clients.php?action=delete&id=<?= $client['id'] ?>" class="btn btn-danger" onclick="return confirmDelete('Are you sure you want to delete this client?');">
-                                            <i class="fas fa-trash me-1"></i> Delete
-                                        </a>
-                                    <?php else: ?>
-                                        <button class="btn btn-outline-secondary" disabled>
-                                            <i class="fas fa-trash me-1"></i> Delete
-                                        </button>
-                                    <?php endif; ?>
+                            </h5>
+                            
+                            <div class="field-item">
+                                <div class="field-icon"><i class="fas fa-user"></i></div>
+                                <div class="field-content">
+                                    <div class="field-label">Contact Person</div>
+                                    <div class="field-value"><?= !empty($client['contact_person']) ? htmlspecialchars($client['contact_person']) : '<span class="text-muted fst-italic">Not specified</span>' ?></div>
                                 </div>
+                            </div>
+                            
+                            <div class="field-item">
+                                <div class="field-icon"><i class="fas fa-envelope"></i></div>
+                                <div class="field-content">
+                                    <div class="field-label">Email</div>
+                                    <div class="field-value"><?= !empty($client['email']) ? htmlspecialchars($client['email']) : '<span class="text-muted fst-italic">Not specified</span>' ?></div>
+                                </div>
+                            </div>
+                            
+                            <div class="field-item">
+                                <div class="field-icon"><i class="fas fa-phone"></i></div>
+                                <div class="field-content">
+                                    <div class="field-label">Phone</div>
+                                    <div class="field-value"><?= !empty($client['phone']) ? htmlspecialchars($client['phone']) : '<span class="text-muted fst-italic">Not specified</span>' ?></div>
+                                </div>
+                            </div>
+                            
+                            <?php if (!empty($client['created_at'])): ?>
+                            <div class="field-item">
+                                <div class="field-icon"><i class="fas fa-calendar-alt"></i></div>
+                                <div class="field-content">
+                                    <div class="field-label">Created</div>
+                                    <div class="field-value"><?= date('M d, Y', strtotime($client['created_at'])) ?></div>
+                                </div>
+                            </div>
+                            <?php endif; ?>
+                            
+                            <div class="d-flex gap-2 mt-3 pt-3 border-top">
+                                <a href="/Document_Management_System/clients.php?action=view&id=<?= $client['id'] ?>" class="btn btn-sm btn-primary">
+                                    <i class="fas fa-eye me-1"></i> View
+                                </a>
+                                <a href="/Document_Management_System/clients.php?action=edit&id=<?= $client['id'] ?>" class="btn btn-sm btn-outline-primary">
+                                    <i class="fas fa-edit me-1"></i> Edit
+                                </a>
+                                <?php if (Auth::isAdmin() || Auth::isManager()): ?>
+                                    <a href="/Document_Management_System/clients.php?action=delete&id=<?= $client['id'] ?>" class="btn btn-sm btn-outline-danger ms-auto" onclick="return confirmDelete('Are you sure you want to delete this client?');">
+                                        <i class="fas fa-trash me-1"></i> Delete
+                                    </a>
+                                <?php endif; ?>
                             </div>
                         </div>
                     </div>
