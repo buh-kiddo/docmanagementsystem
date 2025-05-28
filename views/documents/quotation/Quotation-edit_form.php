@@ -560,34 +560,33 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
               <?php
               // Always show discount row when editing a document with discount
               $showDiscountRow = $isEditMode && isset($document['discount_amount']) && $document['discount_amount'] > 0;
+              
+              // Fix discount rate calculation to use correct value
+              $discountRate = 0;
+              // Initialize discount type to percentage by default
+              $discountType = 'percentage';
+              
+              if ($isEditMode && isset($document['discount_amount'])) {
+                if (isset($document['discount_type']) && $document['discount_type'] === 'fixed') {
+                  // For fixed discount, just show the amount
+                  $discountRate = $document['discount_amount'];
+                  $discountType = 'fixed';
+                } else {
+                  // For percentage discount, calculate percentage if subtotal exists
+                  if ($document['subtotal'] > 0) {
+                    $discountRate = ($document['discount_amount'] / $document['subtotal']) * 100;
+                  }
+                }
+              }
               ?>
-
               <tr id="discount-row" style="<?= $showDiscountRow ? '' : 'display: none;' ?>">
                   <td style="width: 35%;">Discount:</td>
                   <td style="width: 65%;">
                     <div class="input-group" style="width: 100%;">
-                      <select class="form-select me-2" name="discount_type" id="discount_type" style="width: 30%;">
-                        <option value="percentage" <?= $isEditMode && isset($document['discount_type']) && $document['discount_type'] === 'fixed' ? '' : 'selected' ?>>%</option>
-                        <option value="fixed" <?= $isEditMode && isset($document['discount_type']) && $document['discount_type'] === 'fixed' ? 'selected' : '' ?>>KES</option>
-                      </select>
-                      <?php
-                        // Fix discount rate calculation to use correct value
-                        $discountRate = 0;
-                        if ($isEditMode && isset($document['discount_amount'])) {
-                          if (isset($document['discount_type']) && $document['discount_type'] === 'fixed') {
-                            // For fixed discount, just show the amount
-                            $discountRate = $document['discount_amount'];
-                          } else {
-                            // For percentage discount, calculate percentage if subtotal exists
-                            if ($document['subtotal'] > 0) {
-                              $discountRate = ($document['discount_amount'] / $document['subtotal']) * 100;
-                            }
-                          }
-                        }
-                      ?>
-                      <input type="number" class="form-control text-end totals-field mt-2" step="0.01" id="discount_rate" name="discount_rate" value="<?= $discountRate ?>" style="width: 70%;">
-                      <span class="input-group-text discount-type mt-2" id="discount-type-toggle" style="cursor: pointer; border-top-right-radius: 5px; border-bottom-right-radius: 5px; width: 30%;">%</span>
-                      <input type="hidden" id="discount_type" name="discount_type" value="percentage">
+                      <input type="number" class="form-control text-end totals-field" step="0.01" id="discount_rate" name="discount_rate" value="<?= $discountRate ?>" style="width: 70%;">
+                      <span class="input-group-text discount-type" id="discount-type-toggle" style="cursor: pointer; border-top-right-radius: 5px; border-bottom-right-radius: 5px; width: 30%;"><?= $discountType === 'fixed' ? 'KES' : '%' ?></span>
+                      <input type="hidden" id="discount_type" name="discount_type" value="<?= $discountType ?>">
+                      <input type="hidden" id="discount_type_select" name="discount_type_select" value="<?= $discountType ?>">
                     </div>
                   </td>
                 </tr>
@@ -599,9 +598,16 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
                 <td style="width: 35%;">Tax Rate:</td>
                   <td style="width: 65%;">
                     <div class="input-group" style="width: 100%;">
-                      <input type="number" class="form-control text-end totals-field mt-2" step="0.01" id="tax_rate" name="tax_rate" value="<?= $isEditMode && isset($document['tax_amount']) && ($document['subtotal'] - $document['discount_amount']) > 0 ? ($document['tax_amount'] / ($document['subtotal'] - $document['discount_amount']) * 100) : '16' ?>" style="width: 70%;">
-                      <span class="input-group-text tax-type mt-2" id="tax-type-toggle" style="cursor: pointer; border-top-right-radius: 5px; border-bottom-right-radius: 5px; width: 30%;">%</span>
-                      <input type="hidden" id="tax_type" name="tax_type" value="percentage">
+                      <?php
+                        // Determine tax type
+                        $taxType = 'percentage';
+                        if ($isEditMode && isset($document['tax_type']) && $document['tax_type'] === 'fixed') {
+                          $taxType = 'fixed';
+                        }
+                      ?>
+                      <input type="number" class="form-control text-end totals-field" step="0.01" id="tax_rate" name="tax_rate" value="<?= $isEditMode && isset($document['tax_amount']) && ($document['subtotal'] - $document['discount_amount']) > 0 ? ($document['tax_amount'] / ($document['subtotal'] - $document['discount_amount']) * 100) : '16' ?>" style="width: 70%;">
+                      <span class="input-group-text tax-type mt-2" id="tax-type-toggle" style="cursor: pointer; border-top-right-radius: 5px; border-bottom-right-radius: 5px; width: 30%;"><?= $taxType === 'fixed' ? 'KES' : '%' ?></span>
+                      <input type="hidden" id="tax_type" name="tax_type" value="<?= $taxType ?>">
                     </div>
                   </td>
               </tr>
@@ -1416,38 +1422,90 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
     }
     
     // Toggle type handlers
+    // Handle tax type toggle
     if (taxTypeToggle) {
+      // Toggle between percentage and fixed amount
       taxTypeToggle.addEventListener('click', function() {
-        if (taxTypeInput.value === 'percentage') {
-          taxTypeInput.value = 'amount';
-          taxTypeToggle.textContent = 'KES';
-          taxRateInput.step = '0.01';
-          taxRateInput.value = '0.00';
-        } else {
-          taxTypeInput.value = 'percentage';
-          taxTypeToggle.textContent = '%';
-          taxRateInput.step = '0.01';
-          taxRateInput.value = '16';
+        const currentType = taxTypeInput.value;
+        const newType = currentType === 'percentage' ? 'fixed' : 'percentage';
+        
+        // Update the toggle text
+        taxTypeToggle.textContent = newType === 'percentage' ? '%' : 'KES';
+        
+        // Get the current value
+        const currentValue = parseFloat(taxRateInput.value) || 0;
+        
+        // Calculate taxable amount (subtotal - discount)
+        const subtotalValue = parseFloat(document.getElementById('subtotal').dataset.rawValue || 
+                            document.getElementById('subtotal').value.replace(/[^0-9.]/g, '')) || 0;
+        const discountValue = parseFloat(document.getElementById('discount_amount_value')?.value || 0);
+        const taxableAmount = subtotalValue - discountValue;
+        
+        // Convert the value based on the new type
+        if (newType === 'fixed' && currentType === 'percentage') {
+          // Convert from percentage to fixed amount
+          if (currentValue > 0 && taxableAmount > 0) {
+            const fixedAmount = (currentValue / 100) * taxableAmount;
+            taxRateInput.value = fixedAmount.toFixed(2);
+          }
+        } else if (newType === 'percentage' && currentType === 'fixed') {
+          // Convert from fixed amount to percentage
+          if (currentValue > 0 && taxableAmount > 0) {
+            const percentageAmount = (currentValue / taxableAmount) * 100;
+            taxRateInput.value = percentageAmount.toFixed(2);
+          } else {
+            // Default to 16% VAT if converting to percentage
+            taxRateInput.value = '16';
+          }
         }
+        
+        // Update the hidden input
+        taxTypeInput.value = newType;
+        
+        // Update totals
         updateTotals();
       });
     }
     
+    // Handle discount type toggle
     if (discountTypeToggle) {
+      // Toggle between percentage and fixed amount
       discountTypeToggle.addEventListener('click', function() {
-        if (discountTypeInput.value === 'percentage') {
-          discountTypeInput.value = 'amount';
-          discountTypeToggle.textContent = 'KES';
-          discountRateInput.step = '0.01';
-          discountRateInput.value = '0.00';
-        } else {
-          discountTypeInput.value = 'percentage';
-          discountTypeToggle.textContent = '%';
-          discountRateInput.step = '0.01';
-          discountRateInput.value = '0';
+        const currentType = discountTypeInput.value;
+        const newType = currentType === 'percentage' ? 'fixed' : 'percentage';
+        
+        // Update the toggle text
+        discountTypeToggle.textContent = newType === 'percentage' ? '%' : 'KES';
+        
+        // Get the current value
+        const currentValue = parseFloat(discountRateInput.value) || 0;
+        
+        // Get the subtotal value
+        const subtotalValue = parseFloat(document.getElementById('subtotal').dataset.rawValue || 
+                            document.getElementById('subtotal').value.replace(/[^0-9.]/g, '')) || 0;
+        
+        // Convert the value based on the new type
+        if (newType === 'fixed' && currentType === 'percentage') {
+          // Convert from percentage to fixed amount
+          if (currentValue > 0 && subtotalValue > 0) {
+            const fixedAmount = (currentValue / 100) * subtotalValue;
+            discountRateInput.value = fixedAmount.toFixed(2);
+          }
+        } else if (newType === 'percentage' && currentType === 'fixed') {
+          // Convert from fixed amount to percentage
+          if (currentValue > 0 && subtotalValue > 0) {
+            const percentageAmount = (currentValue / subtotalValue) * 100;
+            discountRateInput.value = percentageAmount.toFixed(2);
+          }
         }
+        
+        // Update the hidden input
+        discountTypeInput.value = newType;
+        
+        // Update totals
         updateTotals();
       });
+    // No additional code needed here
     }
     
     // Toggle visibility of tax, discount, and shipping rows
