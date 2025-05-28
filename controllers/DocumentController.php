@@ -156,7 +156,10 @@ class DocumentController extends Controller {
             case 3: // Invoice
                 $viewName = 'documents/create_invoice';
                 break;
-            case 4: // Receipt
+            case 4: // Delivery Note
+                $viewName = 'documents/create_delivery_note';
+                break;
+            case 5: // Receipt
                 $viewName = 'documents/create_receipt';
                 break;
             default:
@@ -205,11 +208,13 @@ class DocumentController extends Controller {
         
         // Get form data
         $title = $_POST['title'] ?? '';
-        $documentDate = $_POST['document_date'] ?? date('Y-m-d');
+        // Handle both document_date and issue_date field names
+        $documentDate = $_POST['document_date'] ?? $_POST['issue_date'] ?? date('Y-m-d');
         $validUntil = $_POST['valid_until'] ?? null;
         $reference = $_POST['reference'] ?? '';
         $notes = $_POST['notes'] ?? '';
-        $terms = $_POST['terms'] ?? '';
+        // Handle both terms and terms_conditions field names
+        $terms = $_POST['terms'] ?? $_POST['terms_conditions'] ?? '';
         $fromDetails = $_POST['from_details'] ?? '';
         $toDetails = $_POST['to_details'] ?? '';
         $shipTo = $_POST['ship_to'] ?? '';

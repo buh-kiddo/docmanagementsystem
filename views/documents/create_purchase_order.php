@@ -39,5 +39,5 @@ $documentDate = date('Y-m-d');
 $shippingAddress = isset($_GET['shipping_address']) ? $_GET['shipping_address'] : '';
 
 // Include the purchase order form template
-include __DIR__ . '/local_purchase_order/LPO-create_form.php';
+include __DIR__ . '/local_purchase_order/lpo-create_form.php';
 ?>

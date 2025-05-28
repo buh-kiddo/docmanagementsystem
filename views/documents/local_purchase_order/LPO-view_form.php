@@ -356,24 +356,26 @@
 /**
  * Helper function to get the appropriate badge class based on status
  */
-function getStatusBadgeClass($status) {
-    switch ($status) {
-        case 'draft':
-            return 'secondary';
-        case 'sent':
-            return 'primary';
-        case 'accepted':
-            return 'success';
-        case 'rejected':
-            return 'danger';
-        case 'completed':
-            return 'info';
-        case 'cancelled':
-            return 'warning';
-        case 'expired':
-            return 'dark';
-        default:
-            return 'secondary';
+if (!function_exists('getStatusBadgeClass')) {
+    function getStatusBadgeClass($status) {
+        switch ($status) {
+            case 'draft':
+                return 'secondary';
+            case 'sent':
+                return 'primary';
+            case 'accepted':
+                return 'success';
+            case 'rejected':
+                return 'danger';
+            case 'completed':
+                return 'info';
+            case 'cancelled':
+                return 'warning';
+            case 'expired':
+                return 'dark';
+            default:
+                return 'secondary';
+        }
     }
 }
 ?>

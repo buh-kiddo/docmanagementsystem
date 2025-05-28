@@ -191,7 +191,7 @@ ob_start();
                 }
                 
                 // Include the quotation view template
-                include __DIR__ . '/quotation/Quotation-view_form.php'; 
+                include __DIR__ . '/quotation/quotation-view_form.php'; 
                 ?>
             </div>
         </div>

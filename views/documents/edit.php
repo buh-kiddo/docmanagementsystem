@@ -160,7 +160,7 @@ ob_start();
                     $isEditMode = true;
                     
                     // Include the quotation form template
-                    include __DIR__ . '/quotation/Quotation-edit_form.php'; 
+                    include __DIR__ . '/quotation/quotation-edit_form.php'; 
                     ?>
                 </form>
             </div>
@@ -211,8 +211,8 @@ ob_start();
                     // Set isEditMode flag to true for the LPO form
                     $isEditMode = true;
                     
-                    // Include the LPO form template
-                    include __DIR__ . '/lpo_form.php'; 
+                    // Include the LPO edit form template
+                    include __DIR__ . '/local_purchase_order/LPO-edit_form.php'; 
                     ?>
                 </form>
             </div>

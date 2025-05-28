@@ -39,5 +39,5 @@ $documentDate = date('Y-m-d');
 $shippingAddress = isset($_GET['shipping_address']) ? $_GET['shipping_address'] : '';
 
 // Include the invoice form template
-include __DIR__ . '/invoice/Invoice-create_form.php';
+include __DIR__ . '/invoice/invoice-create_form.php';
 ?>

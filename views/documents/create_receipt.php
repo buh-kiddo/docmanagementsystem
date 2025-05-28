@@ -39,5 +39,5 @@ $documentDate = date('Y-m-d');
 $shippingAddress = isset($_GET['shipping_address']) ? $_GET['shipping_address'] : '';
 
 // Include the receipt form template
-include __DIR__ . '/receipt/Receipt-create_form.php';
+include __DIR__ . '/receipt/receipt-create_form.php';
 ?>

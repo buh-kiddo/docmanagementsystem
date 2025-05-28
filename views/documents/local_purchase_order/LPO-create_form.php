@@ -2,22 +2,20 @@
 // LPO Creation Form Template
 // This template is specifically for creating new Local Purchase Orders
 // It provides a full-featured form with all fields editable
+
+// Start output buffering to capture the form content
+ob_start();
 ?>
-<!-- Include Bootstrap CSS -->
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
-<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" rel="stylesheet">
-<!-- Include Document Form CSS -->
-<link href="/Document_Management_System/assets/css/document-create_form.css" rel="stylesheet">
 
 <div class="container py-4">
   <!-- Important: enctype="multipart/form-data" is required for file uploads -->
   <form method="post" action="/Document_Management_System/documents/create.php" class="needs-validation" enctype="multipart/form-data" novalidate>
     <!-- Hidden Fields -->
-    <input type="hidden" name="document_type" value="LPO">
+    <input type="hidden" name="document_type" value="local_purchase_order">
     <input type="hidden" name="document_type_id" value="2">
-    <input type="hidden" name="client_id" value="0">
     <input type="hidden" name="to_type" value="supplier">
     <input type="hidden" name="title" value="Local Purchase Order">
+    <input type="hidden" name="create_document" value="1">
     <div class="document-editor">
       <div class="row mb-4">
         <div class="col-md-5">
@@ -1300,3 +1298,21 @@ function updateHeaderWidths() {
     });
   }
 </script>
+
+<?php
+// Get the form content
+$content = ob_get_clean();
+
+// Set the page title
+$pageTitle = 'Create Local Purchase Order';
+
+// Define extra styles for the form
+$extraStyles = <<<EOT
+<link href="/Document_Management_System/assets/css/document-create_form.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" rel="stylesheet">
+EOT;
+
+// Include the main layout with header and sidebar
+require_once __DIR__ . '/../../layouts/main.php';
+?>
