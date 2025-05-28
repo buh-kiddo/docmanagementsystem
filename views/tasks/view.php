@@ -4,63 +4,160 @@ $pageTitle = 'View Task';
 ?>
 
 <div class="container-fluid">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h1 class="h3 mb-0 text-gray-800">Task Details</h1>
-        <a href="/Document_Management_System/tasks/index.php" class="btn btn-outline-secondary">
-            <i class="fas fa-arrow-left me-2"></i>Back to Tasks
-        </a>
+    <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-4">
+        <div>
+            <h1 class="h2 mb-0 d-flex align-items-center">
+                <span class="badge bg-primary rounded-pill me-2"><i class="fas fa-tasks"></i></span>
+                Task Details
+            </h1>
+            <p class="text-muted mt-2 mb-0">Viewing details for Task #<?= $task['id'] ?></p>
+        </div>
+        <div class="btn-toolbar mb-2 mb-md-0">
+            <a href="/Document_Management_System/tasks/index.php" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left me-2"></i>Back to Tasks
+            </a>
+        </div>
     </div>
 
-    <div class="row">
+    <div class="row equal-height-row">
         <!-- Task Details -->
         <div class="col-md-8">
-            <div class="card shadow mb-4">
-                <div class="card-header py-3 d-flex justify-content-between align-items-center">
-                    <h6 class="m-0 font-weight-bold text-primary">Task #<?= $task['id'] ?></h6>
-                    <span class="badge <?php
-                        switch ($task['status']) {
-                            case 'pending':
-                                echo 'bg-warning';
-                                break;
-                            case 'in_progress':
-                                echo 'bg-info';
-                                break;
-                            case 'completed':
-                                echo 'bg-success';
-                                break;
-                            case 'rejected':
-                                echo 'bg-danger';
-                                break;
-                        }
-                    ?>"><?= ucfirst($task['status']) ?></span>
+            <div class="modern-card mb-4">
+                <?php
+                // Calculate if task is overdue
+                $dueDate = new DateTime($task['due_date']);
+                $today = new DateTime();
+                $isOverdue = ($task['status'] !== 'completed' && $task['status'] !== 'cancelled' && $dueDate < $today);
+                
+                // Determine status class and icon
+                $statusClass = '';
+                $statusIcon = '';
+                switch ($task['status']) {
+                    case 'pending':
+                        $statusClass = 'bg-warning';
+                        $statusIcon = 'fa-clock';
+                        break;
+                    case 'in_progress':
+                        $statusClass = 'bg-info';
+                        $statusIcon = 'fa-spinner';
+                        break;
+                    case 'completed':
+                        $statusClass = 'bg-success';
+                        $statusIcon = 'fa-check-circle';
+                        break;
+                    case 'rejected':
+                        $statusClass = 'bg-danger';
+                        $statusIcon = 'fa-times-circle';
+                        break;
+                    default:
+                        $statusClass = 'bg-secondary';
+                        $statusIcon = 'fa-question-circle';
+                }
+                ?>
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <div class="d-flex align-items-center">
+                        <span class="badge rounded-pill bg-primary me-2">
+                            <i class="fas fa-hashtag"></i>
+                        </span>
+                        <h5 class="m-0 fw-bold">Task #<?= $task['id'] ?></h5>
+                    </div>
+                    <div>
+                        <?php if ($isOverdue): ?>
+                            <span class="badge rounded-pill bg-danger me-2">
+                                <i class="fas fa-exclamation-circle me-1"></i>
+                                Overdue
+                            </span>
+                        <?php endif; ?>
+                        <span id="task-status-badge" class="badge rounded-pill <?= $statusClass ?>">
+                            <i class="fas <?= $statusIcon ?> me-1"></i>
+                            <?= ucfirst(str_replace('_', ' ', $task['status'])) ?>
+                        </span>
+                    </div>
                 </div>
-                <div class="card-body">
-                    <h5 class="card-title"><?= htmlspecialchars($task['title']) ?></h5>
+                <div class="card-body p-4 d-flex flex-column">
+                    <h4 class="card-title mb-4 fw-bold"><?= htmlspecialchars($task['title']) ?></h4>
                     
-                    <div class="row mt-4">
+                    <div class="row mb-4">
                         <div class="col-md-6">
-                            <p><strong>Assigned By:</strong> <?= htmlspecialchars($task['creator_first_name'] . ' ' . $task['creator_last_name']) ?></p>
-                            <p><strong>Assigned To:</strong> <?= htmlspecialchars($task['assignee_first_name'] . ' ' . $task['assignee_last_name']) ?></p>
-                            <p><strong>Created On:</strong> <?= date('d/m/Y H:i', strtotime($task['created_at'])) ?></p>
+                            <div class="field-item mb-3">
+                                <div class="field-icon"><i class="fas fa-user-edit"></i></div>
+                                <div class="field-content">
+                                    <div class="field-label">Assigned By</div>
+                                    <div class="field-value"><?= htmlspecialchars($task['creator_first_name'] . ' ' . $task['creator_last_name']) ?></div>
+                                </div>
+                            </div>
+                            <div class="field-item mb-3">
+                                <div class="field-icon"><i class="fas fa-user"></i></div>
+                                <div class="field-content">
+                                    <div class="field-label">Assigned To</div>
+                                    <div class="field-value"><?= htmlspecialchars($task['assignee_first_name'] . ' ' . $task['assignee_last_name']) ?></div>
+                                </div>
+                            </div>
+                            <div class="field-item mb-3">
+                                <div class="field-icon"><i class="fas fa-calendar-plus"></i></div>
+                                <div class="field-content">
+                                    <div class="field-label">Created On</div>
+                                    <div class="field-value"><?= date('M d, Y H:i', strtotime($task['created_at'])) ?></div>
+                                </div>
+                            </div>
                         </div>
                         <div class="col-md-6">
-                            <p><strong>Due Date:</strong> <?= date('d/m/Y', strtotime($task['due_date'])) ?></p>
-                            <p><strong>Document Type:</strong> <?= $task['document_type_name'] ? htmlspecialchars($task['document_type_name']) : 'N/A' ?></p>
-                            <p><strong>Status:</strong> <?= ucfirst($task['status']) ?></p>
+                            <div class="field-item mb-3">
+                                <div class="field-icon"><i class="fas fa-calendar-alt"></i></div>
+                                <div class="field-content">
+                                    <div class="field-label">Due Date</div>
+                                    <div class="field-value <?= $isOverdue ? 'text-danger fw-bold' : '' ?>">
+                                        <?= date('M d, Y', strtotime($task['due_date'])) ?>
+                                        <?php if ($isOverdue): ?>
+                                            <small class="text-danger ms-2">(Overdue)</small>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="field-item mb-3">
+                                <div class="field-icon"><i class="fas fa-file-alt"></i></div>
+                                <div class="field-content">
+                                    <div class="field-label">Document Type</div>
+                                    <div class="field-value">
+                                        <?php if ($task['document_type_name']): ?>
+                                            <span class="badge bg-info text-dark">
+                                                <?= htmlspecialchars($task['document_type_name']) ?>
+                                            </span>
+                                        <?php else: ?>
+                                            <em class="text-muted">Not specified</em>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="field-item mb-3">
+                                <div class="field-icon"><i class="fas <?= $statusIcon ?>"></i></div>
+                                <div class="field-content">
+                                    <div class="field-label">Status</div>
+                                    <div class="field-value">
+                                        <span class="badge <?= $statusClass ?>">
+                                            <?= ucfirst(str_replace('_', ' ', $task['status'])) ?>
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
-                    <div class="mt-4">
-                        <h6 class="font-weight-bold">Description</h6>
-                        <div class="p-3 bg-light rounded">
+                    <div class="description-section mb-4">
+                        <h6 class="section-title">
+                            <i class="fas fa-align-left me-2"></i>Description
+                        </h6>
+                        <div class="description-content p-3 bg-light rounded">
                             <?= nl2br(htmlspecialchars($task['description'] ?? 'No description provided.')) ?>
                         </div>
                     </div>
 
                     <?php if (!empty($task['feedback'])): ?>
-                    <div class="mt-4">
-                        <h6 class="font-weight-bold">Feedback</h6>
-                        <div class="p-3 bg-light rounded">
+                    <div class="feedback-section mb-4">
+                        <h6 class="section-title">
+                            <i class="fas fa-comment-dots me-2"></i>Feedback
+                        </h6>
+                        <div class="feedback-content p-3 bg-light rounded border-start border-warning border-4">
                             <?= nl2br(htmlspecialchars($task['feedback'])) ?>
                         </div>
                     </div>
@@ -93,85 +190,117 @@ $pageTitle = 'View Task';
                     }
                     ?>
                     
-                    <?php if ($hasDocument): ?>
-                    <div class="mt-4">
-                        <h6 class="font-weight-bold">Linked Document</h6>
-                        <div class="p-3 bg-light rounded">
-                            <div class="d-flex justify-content-between align-items-center">
-                                <div>
-                                    <p class="mb-0"><strong><?= htmlspecialchars($documentTypeName) ?> #<?= htmlspecialchars($documentNumber) ?></strong></p>
-                                    <p class="mb-0 text-muted"><?= htmlspecialchars($documentTitle) ?></p>
+                    <!-- Document Link -->
+                    <div id="linked-document-container" class="mb-4">
+                        <?php if ($hasDocument): ?>
+                        <div class="document-link-card">
+                            <div class="document-link-icon">
+                                <i class="fas fa-file-alt"></i>
+                            </div>
+                            <div class="document-link-content">
+                                <h6 class="document-link-title">Linked Document</h6>
+                                <div class="document-link-details">
+                                    <a href="/Document_Management_System/documents/view.php?id=<?= $documentId ?>" class="document-link">
+                                        <span class="badge bg-info text-dark me-2"><?= htmlspecialchars($documentTypeName) ?></span>
+                                        <?php if ($documentNumber): ?>
+                                            <span class="document-number">#<?= htmlspecialchars($documentNumber) ?></span>
+                                        <?php endif; ?>
+                                        <span class="document-title"><?= htmlspecialchars($documentTitle) ?></span>
+                                    </a>
                                 </div>
-                                <a href="/Document_Management_System/documents/view.php?id=<?= $documentId ?>" class="btn btn-sm btn-primary">
-                                    <i class="fas fa-eye me-1"></i> View Document
-                                </a>
+                                <div class="document-link-actions mt-2">
+                                    <a href="/Document_Management_System/documents/view.php?id=<?= $documentId ?>" class="btn btn-sm btn-outline-primary">
+                                        <i class="fas fa-eye me-1"></i> View
+                                    </a>
+                                    <a href="/Document_Management_System/documents/edit.php?id=<?= $documentId ?>" class="btn btn-sm btn-outline-secondary">
+                                        <i class="fas fa-edit me-1"></i> Edit
+                                    </a>
+                                </div>
                             </div>
                         </div>
+                        <?php endif; ?>
                     </div>
-                    <?php endif; ?>
 
                     <!-- Action Buttons -->
-                    <div class="mt-4">
+                    <div class="action-buttons-container">
                         <!-- Start Working Button -->
                         <?php if ($task['status'] === 'pending' && $task['assigned_to'] == Auth::getUserId()): ?>
-                        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#updateStatusModal" data-status="in_progress">
-                            <i class="fas fa-play me-2"></i>Start Working
+                        <?php if ($task['document_type_id']): ?>
+                        <!-- If task has a document type, redirect directly to document creation -->
+                        <?php 
+                        // Get document type name for URL - ensure it matches one of the expected types
+                        $documentTypeName = strtolower($task['document_type_name'] ?? 'quotation');
+                        
+                        // Map document type names to the expected URL slugs
+                        $typeMap = [
+                            'quotation' => 'quotation',
+                            'invoice' => 'invoice',
+                            'delivery note' => 'delivery_note',
+                            'receipt' => 'receipt',
+                            'local purchase order' => 'local_purchase_order'
+                        ];
+                        
+                        // Use the mapped type or default to the original name with underscores
+                        $typeSlug = $typeMap[$documentTypeName] ?? strtolower(str_replace(' ', '_', $documentTypeName));
+                        ?>
+                        <a href="/Document_Management_System/documents/create.php?type=<?= $typeSlug ?>&task_id=<?= $task['id'] ?>&auto_status=in_progress" class="btn btn-primary btn-with-icon">
+                            <div class="btn-icon-container bg-primary-dark">
+                                <i class="fas fa-play"></i>
+                            </div>
+                            <span class="btn-text">Start Working</span>
+                        </a>
+                        <?php else: ?>
+                        <!-- If no document type, use the modal to just update status -->
+                        <button type="button" class="btn btn-primary btn-with-icon" data-bs-toggle="modal" data-bs-target="#updateStatusModal" data-status="in_progress">
+                            <div class="btn-icon-container bg-primary-dark">
+                                <i class="fas fa-play"></i>
+                            </div>
+                            <span class="btn-text">Start Working</span>
                         </button>
+                        <?php endif; ?>
                         <?php endif; ?>
 
                         <!-- Mark as Completed Button -->
                         <?php if (($task['status'] === 'in_progress' || $task['status'] === 'rejected') && $task['assigned_to'] == Auth::getUserId()): ?>
-                        <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#updateStatusModal" data-status="completed">
-                            <i class="fas fa-check me-2"></i>Mark as Completed
+                        <button type="button" class="btn btn-success btn-with-icon" data-bs-toggle="modal" data-bs-target="#updateStatusModal" data-status="completed">
+                            <div class="btn-icon-container bg-success-dark">
+                                <i class="fas fa-check"></i>
+                            </div>
+                            <span class="btn-text">Mark as Completed</span>
                         </button>
                         <?php endif; ?>
 
                         <!-- Document Management Buttons -->
-                        <?php if ($hasDocument): ?>
-                            <!-- Document exists - show buttons based on task status -->
-                            <?php if ($task['status'] === 'rejected' && $task['assigned_to'] == Auth::getUserId()): ?>
-                                <!-- For rejected tasks, show Edit Document button -->
-                                <a href="/Document_Management_System/documents/edit.php?id=<?= $documentId ?>" class="btn btn-warning">
-                                    <i class="fas fa-edit me-2"></i>Edit Document
-                                </a>
-                                
-                                <!-- Also show View Document button for reference -->
-                                <a href="/Document_Management_System/documents/view.php?id=<?= $documentId ?>" class="btn btn-outline-info">
-                                    <i class="fas fa-eye me-2"></i>View Document
-                                </a>
-                            <?php else: ?>
-                                <!-- For non-rejected tasks with documents, only show View Document -->
-                                <a href="/Document_Management_System/documents/view.php?id=<?= $documentId ?>" class="btn btn-info">
-                                    <i class="fas fa-eye me-2"></i>View Document
-                                </a>
-                            <?php endif; ?>
-                        <?php else: ?>
+                        <?php if (!$hasDocument): ?>
                             <!-- No document exists yet - show Create/Link buttons -->
                             <?php if ($task['document_type_id'] && $task['assigned_to'] == Auth::getUserId()): ?>
-                                <?php if ($task['status'] === 'rejected'): ?>
-                                    <!-- For rejected tasks without documents, show Create Document as primary action -->
-                                    <a href="/Document_Management_System/documents/create.php?task_id=<?= $task['id'] ?>&document_type_id=<?= $task['document_type_id'] ?>" class="btn btn-warning">
-                                        <i class="fas fa-file-alt me-2"></i>Create Document
-                                    </a>
-                                <?php else: ?>
-                                    <!-- For non-rejected tasks without documents -->
-                                    <a href="/Document_Management_System/documents/create.php?task_id=<?= $task['id'] ?>&document_type_id=<?= $task['document_type_id'] ?>" class="btn btn-info">
-                                        <i class="fas fa-file-alt me-2"></i>Create Document
+                                <?php if ($task['status'] === 'in_progress' || $task['status'] === 'rejected'): ?>
+                                    <a href="/Document_Management_System/documents/create.php?task_id=<?= $task['id'] ?>&document_type_id=<?= $task['document_type_id'] ?>" class="btn btn-info btn-with-icon">
+                                        <div class="btn-icon-container bg-info-dark">
+                                            <i class="fas fa-file-alt"></i>
+                                        </div>
+                                        <span class="btn-text">Create Document</span>
                                     </a>
                                 <?php endif; ?>
                             <?php endif; ?>
 
                             <?php if ($task['assigned_to'] == Auth::getUserId()): ?>
-                                <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#linkDocumentModal">
-                                    <i class="fas fa-link me-2"></i>Link Existing Document
+                                <button type="button" class="btn btn-outline-primary btn-with-icon" data-bs-toggle="modal" data-bs-target="#linkDocumentModal">
+                                    <div class="btn-icon-container">
+                                        <i class="fas fa-link"></i>
+                                    </div>
+                                    <span class="btn-text">Link Existing Document</span>
                                 </button>
                             <?php endif; ?>
                         <?php endif; ?>
 
                         <!-- Request Revisions Button -->
                         <?php if ($task['assigned_by'] == Auth::getUserId() && $task['status'] === 'completed'): ?>
-                        <button type="button" class="btn btn-warning" data-bs-toggle="modal" data-bs-target="#updateStatusModal" data-status="rejected">
-                            <i class="fas fa-undo me-2"></i>Request Revisions
+                        <button type="button" class="btn btn-warning btn-with-icon" data-bs-toggle="modal" data-bs-target="#updateStatusModal" data-status="rejected">
+                            <div class="btn-icon-container bg-warning-dark">
+                                <i class="fas fa-undo"></i>
+                            </div>
+                            <span class="btn-text">Request Revisions</span>
                         </button>
                         <?php endif; ?>
                     </div>
@@ -181,25 +310,28 @@ $pageTitle = 'View Task';
 
         <!-- Comments Section -->
         <div class="col-md-4">
-            <div class="card shadow mb-4">
-                <div class="card-header py-3">
-                    <h6 class="m-0 font-weight-bold text-primary">Communication</h6>
+            <div class="modern-card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="m-0 fw-bold">Communication</h5>
+                    <span class="badge rounded-pill bg-light text-dark">
+                        <?= count($comments) ?>
+                    </span>
                 </div>
-                <div class="card-body">
+                <div class="card-body p-3">
                     <div class="comments-container" style="max-height: 400px; overflow-y: auto;">
                         <?php if (empty($comments)): ?>
-                            <div class="text-center text-muted py-3">
-                                <i class="fas fa-comments fa-2x mb-2"></i>
-                                <p>No comments yet. Start the conversation!</p>
+                            <div class="empty-comments text-center py-4">
+                                <p class="text-muted mb-0">No comments yet. Start the conversation!</p>
                             </div>
                         <?php else: ?>
                             <?php foreach ($comments as $comment): ?>
-                                <div class="comment mb-3 p-3 <?= $comment['user_id'] == Auth::getUserId() ? 'bg-light text-right' : 'border-left border-primary' ?>" style="border-radius: 8px;">
-                                    <div class="d-flex justify-content-between align-items-center mb-2">
-                                        <strong><?= htmlspecialchars($comment['first_name'] . ' ' . $comment['last_name']) ?></strong>
-                                        <small class="text-muted"><?= date('d/m/Y H:i', strtotime($comment['created_at'])) ?></small>
+                                <?php $isCurrentUser = $comment['user_id'] == Auth::getUserId(); ?>
+                                <div class="comment-item mb-3 <?= $isCurrentUser ? 'comment-mine' : 'comment-other' ?>">
+                                    <div class="comment-header d-flex justify-content-between align-items-center mb-2">
+                                        <span class="comment-username fw-medium"><?= htmlspecialchars($comment['first_name'] . ' ' . $comment['last_name']) ?></span>
+                                        <span class="comment-time text-muted small"><?= date('M d, Y H:i', strtotime($comment['created_at'])) ?></span>
                                     </div>
-                                    <div>
+                                    <div class="comment-body p-3 rounded">
                                         <?= nl2br(htmlspecialchars($comment['comment'])) ?>
                                     </div>
                                 </div>
@@ -208,12 +340,12 @@ $pageTitle = 'View Task';
                     </div>
 
                     <!-- Comment Form -->
-                    <form action="/Document_Management_System/tasks/add-comment.php" method="post" class="mt-3" id="comment-form">
+                    <form action="/Document_Management_System/tasks/add-comment.php" method="post" class="comment-form mt-3" id="comment-form">
                         <input type="hidden" name="task_id" value="<?= $task['id'] ?>">
-                        <div class="form-group">
+                        <div class="form-group mb-2">
                             <textarea class="form-control" name="comment" rows="3" placeholder="Add a comment..." required></textarea>
                         </div>
-                        <button type="submit" class="btn btn-primary mt-2 w-100">
+                        <button type="submit" class="btn btn-primary w-100">
                             <i class="fas fa-paper-plane me-2"></i>Send
                         </button>
                     </form>
@@ -279,6 +411,239 @@ $pageTitle = 'View Task';
     </div>
 </div>
 
+<style>
+/* Modern card styling */
+.modern-card {
+    border-radius: 0.5rem;
+    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+    background-color: #fff;
+    border: 1px solid rgba(0, 0, 0, 0.125);
+    overflow: hidden;
+    margin-bottom: 1.5rem;
+}
+
+.modern-card .card-header {
+    background-color: #f8f9fa;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.125);
+    padding: 1rem;
+}
+
+/* Field item styling */
+.field-item {
+    display: flex;
+    align-items: flex-start;
+    margin-bottom: 1rem;
+}
+
+.field-icon {
+    width: 36px;
+    height: 36px;
+    background-color: #f8f9fa;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-right: 1rem;
+    color: #6c757d;
+    flex-shrink: 0;
+}
+
+.field-content {
+    flex-grow: 1;
+}
+
+.field-label {
+    font-size: 0.875rem;
+    color: #6c757d;
+    margin-bottom: 0.25rem;
+}
+
+.field-value {
+    font-weight: 500;
+}
+
+/* Section title styling */
+.section-title {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 0.75rem;
+    color: #495057;
+    display: flex;
+    align-items: center;
+}
+
+/* Document link card styling */
+.document-link-card {
+    display: flex;
+    background-color: #f8f9fa;
+    border-radius: 0.5rem;
+    padding: 1rem;
+    margin-bottom: 1rem;
+}
+
+.document-link-icon {
+    width: 48px;
+    height: 48px;
+    background-color: #e9ecef;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-right: 1rem;
+    color: #6c757d;
+    font-size: 1.25rem;
+    flex-shrink: 0;
+}
+
+.document-link-content {
+    flex-grow: 1;
+}
+
+.document-link-title {
+    font-size: 0.875rem;
+    color: #6c757d;
+    margin-bottom: 0.5rem;
+}
+
+.document-link-details {
+    margin-bottom: 0.5rem;
+}
+
+.document-link {
+    text-decoration: none;
+    color: #495057;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.document-number {
+    font-weight: 600;
+    margin-right: 0.5rem;
+}
+
+.document-title {
+    color: #6c757d;
+}
+
+/* Action buttons styling */
+.action-buttons-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+}
+
+.btn-with-icon {
+    display: flex;
+    align-items: center;
+    padding: 0;
+    overflow: hidden;
+    border-radius: 0.375rem;
+}
+
+.btn-icon-container {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+}
+
+.bg-primary-dark {
+    background-color: rgba(0, 0, 0, 0.15);
+}
+
+.bg-success-dark {
+    background-color: rgba(0, 0, 0, 0.15);
+}
+
+.bg-info-dark {
+    background-color: rgba(0, 0, 0, 0.15);
+}
+
+.bg-warning-dark {
+    background-color: rgba(0, 0, 0, 0.15);
+}
+
+.btn-text {
+    padding: 0.375rem 0.75rem;
+}
+
+/* Equal height columns */
+.equal-height-row {
+    display: flex;
+    flex-wrap: wrap;
+}
+
+.equal-height-row > [class*='col-'] {
+    display: flex;
+    flex-direction: column;
+}
+
+.equal-height-row .modern-card {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.equal-height-row .card-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.equal-height-row .comments-container {
+    flex: 1;
+    overflow-y: auto;
+}
+
+/* Communication styling */
+.comment-item {
+    margin-bottom: 1rem;
+}
+
+.comment-mine .comment-body {
+    background-color: #e3f2fd;
+    border-radius: 0.5rem;
+    border-top-right-radius: 0;
+}
+
+.comment-other .comment-body {
+    background-color: #f8f9fa;
+    border-radius: 0.5rem;
+    border-top-left-radius: 0;
+    border-left: 3px solid #007bff;
+}
+
+.comment-username {
+    font-weight: 500;
+}
+
+.comment-time {
+    font-size: 0.75rem;
+}
+
+.empty-comments {
+    padding: 2rem 1rem;
+    text-align: center;
+    color: #6c757d;
+}
+
+.comment-form textarea {
+    border-radius: 0.5rem;
+    resize: none;
+    border: 1px solid #ced4da;
+    transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+}
+
+.comment-form textarea:focus {
+    border-color: #80bdff;
+    box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
+}
+</style>
+
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         // Set status value when modal is opened
@@ -321,20 +686,62 @@ $pageTitle = 'View Task';
                 e.preventDefault();
                 
                 const formData = new FormData(this);
+                const commentText = this.querySelector('textarea').value;
                 
+                if (!commentText.trim()) {
+                    return; // Don't submit empty comments
+                }
+                
+                // Immediately add the new comment to the UI
+                const commentsContainer = document.querySelector('.comments-container');
+                const currentUserId = <?= Auth::getUserId() ?>;
+                const currentUserName = '<?= htmlspecialchars(Auth::getUser()['first_name'] . ' ' . Auth::getUser()['last_name']) ?>';
+                
+                // Remove empty state if it exists
+                const emptyState = commentsContainer.querySelector('.text-center.text-muted.py-3');
+                if (emptyState) {
+                    emptyState.remove();
+                }
+                
+                // Create and append the new comment element
+                const now = new Date();
+                const formattedDate = `${now.getDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][now.getMonth()]}, ${now.getFullYear()} ${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`;
+                
+                const newCommentHtml = `
+                    <div class="comment-item mb-3 comment-mine">
+                        <div class="comment-header d-flex justify-content-between align-items-center mb-2">
+                            <span class="comment-username fw-medium">${currentUserName}</span>
+                            <span class="comment-time text-muted small">${formattedDate}</span>
+                        </div>
+                        <div class="comment-body p-3 rounded">
+                            ${commentText.replace(/\n/g, '<br>')}
+                        </div>
+                    </div>
+                `;
+                
+                commentsContainer.insertAdjacentHTML('beforeend', newCommentHtml);
+                
+                // Scroll to the new comment
+                commentsContainer.scrollTop = commentsContainer.scrollHeight;
+                
+                // Clear the comment textarea
+                this.querySelector('textarea').value = '';
+                
+                // Send the comment to the server in the background
                 fetch('/Document_Management_System/tasks/add-comment.php', {
                     method: 'POST',
                     body: formData
                 })
-                .then(response => {
-                    // Clear the comment textarea
-                    this.querySelector('textarea').value = '';
-                    
-                    // Refresh comments
-                    refreshComments();
+                .then(response => response.json())
+                .then(data => {
+                    if (!data.success) {
+                        console.error('Error saving comment:', data.message);
+                        // Optionally show an error message to the user
+                    }
                 })
                 .catch(error => {
                     console.error('Error:', error);
+                    // Optionally show an error message to the user
                 });
             });
         }

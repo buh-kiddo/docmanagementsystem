@@ -304,4 +304,45 @@ class TaskController extends Controller {
             $this->redirect('/Document_Management_System/tasks/view.php?id=' . $id);
         }
     }
+    
+    /**
+     * Update task status silently (without redirecting)
+     * Used for automatic status updates when starting to work on a document
+     * 
+     * @param int $id Task ID
+     * @param string $status New status
+     * @return bool Success status
+     */
+    public function updateStatusSilent($id, $status) {
+        Auth::requireLogin();
+        
+        $task = $this->taskModel->getTask($id);
+        
+        if (!$task) {
+            return false;
+        }
+        
+        // Check if user has access to update this task
+        $userId = Auth::getUserId();
+        if ($task['assigned_to'] != $userId && $task['assigned_by'] != $userId && !Auth::isAdmin()) {
+            return false;
+        }
+        
+        // Auto-generate feedback based on status
+        $feedback = '';
+        switch ($status) {
+            case 'in_progress':
+                $feedback = 'Task automatically marked as in progress when starting to work on the document.';
+                break;
+            case 'completed':
+                $feedback = 'Task automatically marked as completed when document was finalized.';
+                break;
+            case 'rejected':
+                $feedback = 'Task automatically marked as rejected.';
+                break;
+        }
+        
+        // Update the task status
+        return $this->taskModel->updateTaskStatus($id, $status, $feedback);
+    }
 }

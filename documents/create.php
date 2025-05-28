@@ -132,6 +132,25 @@ else if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['type'])) {
     // Convert string type to type ID
     $documentTypeId = getDocumentTypeId($_GET['type']);
     
+    // Check for task_id and auto_status parameters
+    if (isset($_GET['task_id']) && isset($_GET['auto_status'])) {
+        $taskId = (int)$_GET['task_id'];
+        $status = $_GET['auto_status'];
+        
+        // Redirect to auto-update-task.php to update the task status
+        $redirectUrl = "/Document_Management_System/documents/auto-update-task.php?task_id={$taskId}&status={$status}";
+        
+        // Add all other GET parameters
+        foreach ($_GET as $key => $value) {
+            if ($key !== 'task_id' && $key !== 'auto_status') {
+                $redirectUrl .= "&{$key}=" . urlencode($value);
+            }
+        }
+        
+        header("Location: {$redirectUrl}");
+        exit;
+    }
+    
     if ($documentTypeId) {
         // Show document creation form
         echo $documentController->createDocument($documentTypeId);
