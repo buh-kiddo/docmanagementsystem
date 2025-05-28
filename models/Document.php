@@ -119,7 +119,14 @@ class Document extends Model {
      */
     public function updateWithItems($documentId, $documentData, $items) {
         // Debug log file
-        $debugLogFile = __DIR__ . '/../debug_document_update_model.log';
+        $debugLogFile = __DIR__ . '/../logs/document_db_operations.log';
+        $logDir = dirname($debugLogFile);
+        
+        // Create logs directory if it doesn't exist
+        if (!file_exists($logDir)) {
+            mkdir($logDir, 0755, true);
+        }
+        
         file_put_contents($debugLogFile, "\n\n[" . date('Y-m-d H:i:s') . "] Updating document ID: {$documentId}\n", FILE_APPEND);
         file_put_contents($debugLogFile, "Document data: " . print_r($documentData, true) . "\n", FILE_APPEND);
         file_put_contents($debugLogFile, "Items data: " . print_r($items, true) . "\n", FILE_APPEND);
@@ -601,6 +608,15 @@ class Document extends Model {
      * @return int|bool The ID of the created document or false on failure
      */
     public function createWithItems($documentData, $items) {
+        // Create a debug log file for database operations
+        $debugLogFile = __DIR__ . '/../logs/document_db_operations.log';
+        $logDir = dirname($debugLogFile);
+        
+        // Create logs directory if it doesn't exist
+        if (!file_exists($logDir)) {
+            mkdir($logDir, 0755, true);
+        }
+        
         // Start a transaction
         $this->db->begin_transaction();
         
@@ -614,8 +630,13 @@ class Document extends Model {
             $userId = intval($documentData['user_id']);
             $title = $this->db->real_escape_string($documentData['title']);
             $description = $this->db->real_escape_string($documentData['description'] ?? '');
-            $issueDate = $this->db->real_escape_string($documentData['document_date'] ?? date('Y-m-d'));
-            $dueDate = $this->db->real_escape_string($documentData['valid_until'] ?? null);
+            
+            // Handle both issue_date and document_date field names
+            $issueDate = $this->db->real_escape_string($documentData['issue_date'] ?? $documentData['document_date'] ?? date('Y-m-d'));
+            
+            // Handle both valid_until and due_date field names
+            $dueDate = $this->db->real_escape_string($documentData['valid_until'] ?? $documentData['due_date'] ?? null);
+            
             $status = $this->db->real_escape_string($documentData['status']);
             $subtotal = floatval($documentData['subtotal']);
             $discountAmount = floatval($documentData['discount_amount']);
@@ -623,31 +644,112 @@ class Document extends Model {
             $shippingAmount = isset($documentData['shipping_amount']) ? floatval($documentData['shipping_amount']) : 0;
             $totalAmount = floatval($documentData['total_amount']);
             $notes = $this->db->real_escape_string($documentData['notes'] ?? '');
-            $termsConditions = $this->db->real_escape_string($documentData['terms'] ?? '');
+            
+            // Handle both terms and terms_conditions field names
+            $termsConditions = $this->db->real_escape_string($documentData['terms_conditions'] ?? $documentData['terms'] ?? '');
             
             // Get signature image if provided
             $signatureImage = isset($documentData['signature_image']) ? "'" . $this->db->real_escape_string($documentData['signature_image']) . "'" : "NULL";
             $authorizedSignature = isset($documentData['authorized_signature']) ? "'" . $this->db->real_escape_string($documentData['authorized_signature']) . "'" : "NULL";
             
+            // Check which columns exist in the database to avoid errors
+            $columnsQuery = "SHOW COLUMNS FROM {$this->table}";
+            $columnsResult = $this->db->query($columnsQuery);
+            $existingColumns = [];
+            
+            if ($columnsResult) {
+                while ($column = $columnsResult->fetch_assoc()) {
+                    $existingColumns[] = $column['Field'];
+                }
+            }
+            
+            // Log existing columns for debugging
+            file_put_contents($debugLogFile, "Existing database columns: " . implode(", ", $existingColumns) . "\n", FILE_APPEND);
+            
+            // Build column and value arrays based on what exists in the database
+            $columns = [];
+            $values = [];
+            
+            // Required fields that must exist
+            $requiredFields = [
+                'document_number' => "'$documentNumber'",
+                'document_type_id' => $documentTypeId,
+                'company_id' => $companyId,
+                'client_id' => $clientId,
+                'user_id' => $userId,
+                'title' => "'$title'",
+                'status' => "'$status'"
+            ];
+            
+            // Optional fields that may not exist in all database schemas
+            $optionalFields = [
+                'description' => "'$description'",
+                'issue_date' => "'$issueDate'",
+                'document_date' => "'$issueDate'",
+                'due_date' => "'$dueDate'",
+                'valid_until' => "'$dueDate'",
+                'from_details' => isset($documentData['from_details']) ? "'" . $this->db->real_escape_string($documentData['from_details']) . "'" : "NULL",
+                'to_details' => isset($documentData['to_details']) ? "'" . $this->db->real_escape_string($documentData['to_details']) . "'" : "NULL",
+                'ship_to' => isset($documentData['ship_to']) ? "'" . $this->db->real_escape_string($documentData['ship_to']) . "'" : "NULL",
+                'notes' => "'$notes'",
+                'terms' => "'$termsConditions'",
+                'terms_conditions' => "'$termsConditions'",
+                'subtotal' => $subtotal,
+                'discount_amount' => $discountAmount,
+                'tax_amount' => $taxAmount,
+                'shipping_amount' => $shippingAmount,
+                'total_amount' => $totalAmount,
+                'signature_image' => $signatureImage,
+                'authorized_signature' => $authorizedSignature
+            ];
+            
+            // Add required fields
+            foreach ($requiredFields as $field => $value) {
+                $columns[] = $field;
+                $values[] = $value;
+            }
+            
+            // Add optional fields if they exist in the database
+            foreach ($optionalFields as $field => $value) {
+                if (in_array($field, $existingColumns)) {
+                    $columns[] = $field;
+                    $values[] = $value;
+                }
+            }
+            
             // Build the SQL with escaped values
-            $sql = "INSERT INTO {$this->table} (document_number, document_type_id, company_id, client_id, user_id, 
-                title, description, issue_date, due_date, status, subtotal, discount_amount, 
-                tax_amount, shipping_amount, total_amount, notes, terms_conditions, signature_image, authorized_signature) 
-                VALUES ('$documentNumber', $documentTypeId, $companyId, $clientId, $userId, 
-                '$title', '$description', '$issueDate', '$dueDate', '$status', 
-                $subtotal, $discountAmount, $taxAmount, $shippingAmount, $totalAmount, 
-                '$notes', '$termsConditions', $signatureImage, $authorizedSignature)";
+            $sql = "INSERT INTO {$this->table} (" . implode(", ", $columns) . ") 
+                VALUES (" . implode(", ", $values) . ")";
             
             // Log the SQL and document data for debugging
             error_log("SQL: " . $sql);
             error_log("Document number: " . $documentNumber);
             error_log("Document date fields: issue_date={$issueDate}, due_date={$dueDate}");
             
+            // Create a debug log file for database operations
+            $debugLogFile = __DIR__ . '/../logs/document_db_operations.log';
+            $logDir = dirname($debugLogFile);
+            
+            // Create logs directory if it doesn't exist
+            if (!file_exists($logDir)) {
+                mkdir($logDir, 0755, true);
+            }
+            
+            // Log the SQL query and data
+            file_put_contents($debugLogFile, "\n\n[" . date('Y-m-d H:i:s') . "] Executing SQL:\n{$sql}\n", FILE_APPEND);
+            file_put_contents($debugLogFile, "Document Data: " . print_r($documentData, true) . "\n", FILE_APPEND);
+            
             // Execute the query directly
             if (!$this->db->query($sql)) {
                 // If document creation failed, roll back the transaction
                 $this->db->rollback();
                 $error = $this->db->error;
+                
+                // Log detailed error information
+                file_put_contents($debugLogFile, "Document creation failed: {$error}\n", FILE_APPEND);
+                file_put_contents($debugLogFile, "MySQL Error Number: {$this->db->errno}\n", FILE_APPEND);
+                file_put_contents($debugLogFile, "SQL State: {$this->db->sqlstate}\n", FILE_APPEND);
+                
                 error_log("Document creation failed: " . $error);
                 
                 // Log detailed error information
@@ -675,23 +777,48 @@ class Document extends Model {
                 isset($documentData['delivery_time']) || isset($documentData['logo_path']) || 
                 isset($documentData['pdf_path'])) {
                 
+                // Check which columns exist in the database to avoid errors
+                $columnsQuery = "SHOW COLUMNS FROM {$this->table}";
+                $columnsResult = $this->db->query($columnsQuery);
+                $existingColumns = [];
+                
+                if ($columnsResult) {
+                    while ($column = $columnsResult->fetch_assoc()) {
+                        $existingColumns[] = $column['Field'];
+                    }
+                }
+                
+                // Log existing columns for debugging
+                file_put_contents($debugLogFile, "Existing database columns for update: " . implode(", ", $existingColumns) . "\n", FILE_APPEND);
+                
+                // Check if we need to update additional fields like to_details, from_details, etc.
+                $possibleUpdateFields = ['from_details', 'to_details', 'ship_to', 'notes', 'terms', 'terms_conditions'];
+                $updateNeeded = false;
                 $updateSql = "UPDATE {$this->table} SET ";
                 $updateParams = [];
                 $updateTypes = '';
                 
-                if (isset($documentData['to_details'])) {
-                    $updateSql .= "to_details = ?, ";
-                    $updateParams[] = $documentData['to_details'];
-                    $updateTypes .= 's';
+                foreach ($possibleUpdateFields as $field) {
+                    // Only include fields that exist in the database
+                    if (in_array($field, $existingColumns) && isset($documentData[$field]) && !empty($documentData[$field])) {
+                        $updateNeeded = true;
+                        $updateSql .= "{$field} = ?, ";
+                        $updateParams[] = $documentData[$field];
+                        $updateTypes .= 's';
+                    }
                 }
                 
-                if (isset($documentData['ship_to_details'])) {
+                // Only check these fields if they exist in the database
+                if (in_array('ship_to_details', $existingColumns) && isset($documentData['ship_to_details'])) {
+                    $updateNeeded = true;
                     $updateSql .= "ship_to_details = ?, ";
                     $updateParams[] = $documentData['ship_to_details'];
                     $updateTypes .= 's';
                 }
                 
-                if (isset($documentData['from_details'])) {
+                // Only check these fields if they exist in the database
+                if (in_array('from_details', $existingColumns) && isset($documentData['from_details'])) {
+                    $updateNeeded = true;
                     $updateSql .= "from_details = ?, ";
                     $updateParams[] = $documentData['from_details'];
                     $updateTypes .= 's';
@@ -733,27 +860,42 @@ class Document extends Model {
                     $updateTypes .= 's';
                 }
                 
-                // Remove trailing comma and space
-                $updateSql = rtrim($updateSql, ', ');
-                
-                // Add WHERE clause
-                $updateSql .= " WHERE id = ?";
-                $updateParams[] = $documentId;
-                $updateTypes .= 'i';
-                
-                $updateStmt = $this->db->prepare($updateSql);
-                
-                // Dynamically bind parameters
-                $bindParams = array_merge([$updateTypes], $updateParams);
-                $refBindParams = [];
-                foreach ($bindParams as $key => $value) {
-                    $refBindParams[$key] = &$bindParams[$key];
-                }
-                call_user_func_array([$updateStmt, 'bind_param'], $refBindParams);
-                
-                if (!$updateStmt->execute()) {
-                    error_log("Failed to update additional fields: " . $updateStmt->error);
-                    // Continue even if this fails
+                // Only proceed if we have fields to update
+                if ($updateNeeded && !empty($updateParams)) {
+                    // Remove trailing comma and space
+                    $updateSql = rtrim($updateSql, ', ');
+                    
+                    // Add WHERE clause
+                    $updateSql .= " WHERE id = ?";
+                    $updateParams[] = $documentId;
+                    $updateTypes .= 'i';
+                    
+                    // Log the SQL query for debugging
+                    file_put_contents($debugLogFile, "Update SQL: {$updateSql}\n", FILE_APPEND);
+                    file_put_contents($debugLogFile, "Update params: " . print_r($updateParams, true) . "\n", FILE_APPEND);
+                    
+                    $updateStmt = $this->db->prepare($updateSql);
+                    
+                    if ($updateStmt) {
+                        // Dynamically bind parameters
+                        $bindParams = array_merge([$updateTypes], $updateParams);
+                        $refBindParams = [];
+                        foreach ($bindParams as $key => $value) {
+                            $refBindParams[$key] = &$bindParams[$key];
+                        }
+                        call_user_func_array([$updateStmt, 'bind_param'], $refBindParams);
+                        
+                        if (!$updateStmt->execute()) {
+                            file_put_contents($debugLogFile, "Failed to update additional fields: " . $updateStmt->error . "\n", FILE_APPEND);
+                            error_log("Failed to update additional fields: " . $updateStmt->error);
+                            // Continue even if this fails
+                        }
+                    } else {
+                        file_put_contents($debugLogFile, "Failed to prepare update statement: " . $this->db->error . "\n", FILE_APPEND);
+                        error_log("Failed to prepare update statement: " . $this->db->error);
+                    }
+                } else {
+                    file_put_contents($debugLogFile, "No fields to update or no valid fields found in database schema\n", FILE_APPEND);
                 }
             }
             

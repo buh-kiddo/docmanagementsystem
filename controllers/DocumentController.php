@@ -429,7 +429,7 @@ class DocumentController extends Controller {
             $pdfPathExists = false;
         }
         
-        // Create document - only include fields that exist in the database
+        // Prepare document data
         $documentData = [
             'document_number' => $documentNumber,
             'document_type_id' => $documentTypeId,
@@ -437,17 +437,22 @@ class DocumentController extends Controller {
             'client_id' => $clientId,
             'user_id' => $userId,
             'title' => $title,
+            'description' => $reference,
+            // Use both field names for compatibility
             'document_date' => $documentDate,
+            'issue_date' => $documentDate,
             'valid_until' => $validUntil,
-            'reference' => $reference,
-            'notes' => $notes,
-            'terms' => $terms,
+            'due_date' => $validUntil,
             'from_details' => $fromDetails,
             'to_details' => $toDetails,
             'ship_to' => $shipTo,
+            'notes' => $notes,
+            // Use both field names for compatibility
+            'terms' => $terms,
+            'terms_conditions' => $terms,
             'subtotal' => $subtotal,
-            'tax_amount' => $taxAmount,
             'discount_amount' => $discountAmount,
+            'tax_amount' => $taxAmount,
             'shipping_amount' => $shippingAmount,
             'total_amount' => $totalAmount,
             'status' => 'draft'

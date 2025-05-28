@@ -55,8 +55,26 @@ file_put_contents($debugLogFile, "POST data: " . print_r($_POST, true) . "\n", F
 // Check if form is submitted with document data (from the document form)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_document'])) {
     file_put_contents($debugLogFile, "create_document is set, proceeding with form processing\n", FILE_APPEND);
+    
+    // Debug the form submission in detail
+    file_put_contents($debugLogFile, "POST data details:\n", FILE_APPEND);
+    foreach ($_POST as $key => $value) {
+        if (is_array($value)) {
+            file_put_contents($debugLogFile, "$key: " . print_r($value, true) . "\n", FILE_APPEND);
+        } else {
+            file_put_contents($debugLogFile, "$key: $value\n", FILE_APPEND);
+        }
+    }
+    
+    // Check if we have document_type_id which indicates we're submitting the actual document form
+    if (isset($_POST['document_type_id'])) {
+        file_put_contents($debugLogFile, "Document form submission detected with document_type_id: {$_POST['document_type_id']}\n", FILE_APPEND);
+        // Process document creation for form submission
+        $documentController->store();
+        exit; // Important: exit after processing to prevent further execution
+    }
     // Check if we're coming from the project_info.php form
-    if (isset($_POST['type']) || isset($_POST['document_type'])) {
+    else if (isset($_POST['type']) || isset($_POST['document_type'])) {
         // Get document type from either the old or new parameter name
         $documentType = isset($_POST['type']) ? $_POST['type'] : $_POST['document_type'];
         
@@ -86,6 +104,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_document'])) {
         }
     } else {
         // Process document creation for form submission
+        file_put_contents($debugLogFile, "Fallback document form submission processing\n", FILE_APPEND);
         $documentController->store();
     }
 } 

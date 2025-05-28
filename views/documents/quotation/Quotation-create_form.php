@@ -1487,6 +1487,20 @@ ob_start();
     const subtotalField = document.getElementById('subtotal');
     if (subtotalField) {
       subtotalField.value = 'KES ' + subtotal.toFixed(2);
+      
+      // Update hidden field with raw value
+      const subtotalValueField = document.getElementById('subtotal_value');
+      if (!subtotalValueField) {
+        // Create hidden field if it doesn't exist
+        const hiddenField = document.createElement('input');
+        hiddenField.type = 'hidden';
+        hiddenField.id = 'subtotal_value';
+        hiddenField.name = 'subtotal_value';
+        hiddenField.value = subtotal.toFixed(2);
+        subtotalField.parentNode.appendChild(hiddenField);
+      } else {
+        subtotalValueField.value = subtotal.toFixed(2);
+      }
     }
     
     // Get tax, discount, and shipping values
@@ -1511,6 +1525,20 @@ ob_start();
       } else {
         discountAmount = discountRate;
       }
+      
+      // Update hidden field with raw discount amount value
+      const discountAmountValueField = document.getElementById('discount_amount_value');
+      if (!discountAmountValueField) {
+        // Create hidden field if it doesn't exist
+        const hiddenField = document.createElement('input');
+        hiddenField.type = 'hidden';
+        hiddenField.id = 'discount_amount_value';
+        hiddenField.name = 'discount_amount_value';
+        hiddenField.value = discountAmount.toFixed(2);
+        document.querySelector('form').appendChild(hiddenField);
+      } else {
+        discountAmountValueField.value = discountAmount.toFixed(2);
+      }
     }
     
     // Calculate tax
@@ -1525,6 +1553,20 @@ ob_start();
       } else {
         taxAmount = taxRate;
       }
+      
+      // Update hidden field with raw tax amount value
+      const taxAmountValueField = document.getElementById('tax_amount_value');
+      if (!taxAmountValueField) {
+        // Create hidden field if it doesn't exist
+        const hiddenField = document.createElement('input');
+        hiddenField.type = 'hidden';
+        hiddenField.id = 'tax_amount_value';
+        hiddenField.name = 'tax_amount_value';
+        hiddenField.value = taxAmount.toFixed(2);
+        document.querySelector('form').appendChild(hiddenField);
+      } else {
+        taxAmountValueField.value = taxAmount.toFixed(2);
+      }
     }
     
     // Get shipping amount
@@ -1532,6 +1574,20 @@ ob_start();
     if (shippingRow && shippingRow.style.display !== 'none' && shippingField) {
       const shippingText = shippingField.value.replace(/[^0-9.]/g, '');
       shippingAmount = parseFloat(shippingText) || 0;
+      
+      // Update hidden field with raw shipping amount value
+      const shippingAmountValueField = document.getElementById('shipping_amount_value');
+      if (!shippingAmountValueField) {
+        // Create hidden field if it doesn't exist
+        const hiddenField = document.createElement('input');
+        hiddenField.type = 'hidden';
+        hiddenField.id = 'shipping_amount_value';
+        hiddenField.name = 'shipping_amount_value';
+        hiddenField.value = shippingAmount.toFixed(2);
+        document.querySelector('form').appendChild(hiddenField);
+      } else {
+        shippingAmountValueField.value = shippingAmount.toFixed(2);
+      }
     }
     
     // Calculate total
@@ -1541,6 +1597,20 @@ ob_start();
     const totalField = document.getElementById('total_amount');
     if (totalField) {
       totalField.value = 'KES ' + total.toFixed(2);
+      
+      // Update hidden field with raw total value
+      const totalValueField = document.getElementById('total_value');
+      if (!totalValueField) {
+        // Create hidden field if it doesn't exist
+        const hiddenField = document.createElement('input');
+        hiddenField.type = 'hidden';
+        hiddenField.id = 'total_value';
+        hiddenField.name = 'total_value';
+        hiddenField.value = total.toFixed(2);
+        document.querySelector('form').appendChild(hiddenField);
+      } else {
+        totalValueField.value = total.toFixed(2);
+      }
     }
     
     console.log('Document calculation:', {
