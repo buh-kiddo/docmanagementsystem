@@ -38,12 +38,10 @@ function getDocumentTypeId($typeString) {
     // Map of document type strings to IDs
     $typeMap = [
         'quotation' => 1,
-        'purchase_order' => 2,
-        'purchase-order' => 2,
-        'po' => 2,
         'lpo' => 2,
         'invoice' => 3,
-        'receipt' => 4
+        'delivery_note' => 4,
+        'receipt' => 5
     ];
     
     // If it's already a numeric ID, return it

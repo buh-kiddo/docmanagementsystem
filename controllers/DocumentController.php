@@ -670,23 +670,25 @@ class DocumentController extends Controller {
             return;
         }
         
-        // Prepare document data for update
+        // Prepare document data for update, preserving existing values when fields are omitted in the edit form
         $documentData = [
-            'title' => $_POST['title'] ?? '',
-            'description' => $_POST['description'] ?? '',
-            'client_id' => $_POST['client_id'] ?? null,
-            // Use issue_date to match the database column name
-            'issue_date' => $_POST['document_date'] ?? date('Y-m-d'),
-            'due_date' => $_POST['valid_until'] ?? null,
-            'status' => $_POST['status'] ?? 'draft',
-            'notes' => $_POST['notes'] ?? '',
-            // Use terms_conditions to match the database column name
-            'terms_conditions' => $_POST['terms_conditions'] ?? '',
-            'subtotal' => str_replace(['KES ', ','], '', $_POST['subtotal'] ?? 0),
-            'discount_amount' => str_replace(['KES ', ','], '', $_POST['discount_amount'] ?? 0),
-            'tax_amount' => str_replace(['KES ', ','], '', $_POST['tax_amount'] ?? 0),
-            'shipping_amount' => str_replace(['KES ', ','], '', $_POST['shipping_amount'] ?? 0),
-            'total_amount' => str_replace(['KES ', ','], '', $_POST['total_amount'] ?? 0),
+            'title' => $_POST['title'] ?? $document['title'],
+            'description' => $_POST['description'] ?? $document['description'], // holds reference in earlier versions
+            'client_id' => $_POST['client_id'] ?? $document['client_id'],
+            // Dates
+            'issue_date'    => $_POST['document_date'] ?? $document['issue_date'],
+            'due_date'      => $_POST['valid_until'] ?? $document['due_date'],
+            // Status
+            'status'        => $_POST['status'] ?? $document['status'],
+            // Free-text fields
+            'notes'             => $_POST['notes'] ?? $document['notes'],
+            'terms_conditions'  => $_POST['terms_conditions'] ?? $document['terms_conditions'],
+            // Financials – keep previous if not re-submitted
+            'subtotal'         => isset($_POST['subtotal'])         ? str_replace(['KES ', ','], '', $_POST['subtotal'])         : $document['subtotal'],
+            'discount_amount'  => isset($_POST['discount_amount'])  ? str_replace(['KES ', ','], '', $_POST['discount_amount'])  : $document['discount_amount'],
+            'tax_amount'       => isset($_POST['tax_amount'])       ? str_replace(['KES ', ','], '', $_POST['tax_amount'])       : $document['tax_amount'],
+            'shipping_amount'  => isset($_POST['shipping_amount'])  ? str_replace(['KES ', ','], '', $_POST['shipping_amount'])  : $document['shipping_amount'],
+            'total_amount'     => isset($_POST['total_amount'])     ? str_replace(['KES ', ','], '', $_POST['total_amount'])     : $document['total_amount'],
         ];
         
         // Handle signature image if provided

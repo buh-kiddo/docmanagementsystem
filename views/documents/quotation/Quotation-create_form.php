@@ -10,28 +10,6 @@ require_once __DIR__ . '/../../../models/User.php';
 // Get shipping address from URL parameters if available
 $shippingAddress = isset($_GET['shipping_address']) ? $_GET['shipping_address'] : '';
 
-// Enable debugging for form submission
-$debug = true;
-
-// Create a debug log file for form submission
-if ($debug) {
-    $logFile = __DIR__ . '/../../../logs/quotation_form_debug.log';
-    $logDir = dirname($logFile);
-    
-    // Create logs directory if it doesn't exist
-    if (!file_exists($logDir)) {
-        mkdir($logDir, 0755, true);
-    }
-    
-    // Log form submission data
-    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-        $logData = "\n\n" . date('Y-m-d H:i:s') . " - Quotation Form Submission\n";
-        $logData .= "POST Data:\n" . print_r($_POST, true) . "\n";
-        $logData .= "FILES Data:\n" . print_r($_FILES, true) . "\n";
-        file_put_contents($logFile, $logData, FILE_APPEND);
-    }
-}
-
 // Start output buffering to capture the form content
 ob_start();
 ?>
@@ -167,26 +145,10 @@ ob_start();
                   <?php
                   // Get the current user's name
                   $prepared_by = '';
-                  
-                  // First check if we can get the username from the session
-                  if (!empty($_SESSION['username'])) {
-                    $username = $_SESSION['username'];
-                    
-                    // Use the username as a fallback
-                    $prepared_by = $username;
-                    
-                    // Special case for known user
-                    if ($username === 'Davis' || $username === 'davis') {
-                      $prepared_by = 'Davis Kivuva';
-                    }
-                  } else {
-                    // If no username in session, try other methods
-                    global $loggedInUser;
-                    
-                    if (isset($loggedInUser) && is_object($loggedInUser)) {
-                      if (isset($loggedInUser->first_name) && isset($loggedInUser->last_name)) {
-                        $prepared_by = $loggedInUser->first_name . ' ' . $loggedInUser->last_name;
-                      }
+                  global $loggedInUser;
+                  if (isset($loggedInUser) && is_object($loggedInUser)) {
+                    if (isset($loggedInUser->first_name) && isset($loggedInUser->last_name)) {
+                      $prepared_by = $loggedInUser->first_name . ' ' . $loggedInUser->last_name;
                     }
                   }
                   ?>
@@ -357,7 +319,7 @@ ob_start();
                   </td>
                 </tr>
                 <tr id="shipping-row" style="display: none;">
-                  <td style="width: 35%;">Shipping:</td>
+                  <td style="width: 35%;">Courrier:</td>
                   <td style="width: 65%;"><input type="text" class="form-control text-end totals-field mt-2" id="shipping_amount" name="shipping_amount" value="KES 0.00" style="width: 100%;"></td>
                 </tr>
                 <tr>

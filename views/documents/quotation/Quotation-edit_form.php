@@ -16,6 +16,8 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
 <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" rel="stylesheet">
 <!-- Include Document Form CSS -->
 <link href="/Document_Management_System/assets/css/document-edit_form.css" rel="stylesheet">
+<!-- Include jQuery -->
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 
 <div class="container py-4">
   <form method="post" action="<?= isset($formAction) ? $formAction : '' ?>" class="needs-validation" novalidate>
@@ -179,10 +181,6 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
               else if (isset($company['name']) && !empty($company['name'])) {
                 $companyName = $company['name'];
               }
-              // Last resort
-              else {
-                $companyName = 'Galana';
-              }
               
               // Store full company details in a hidden field for reference
               if ($isEditMode && isset($document['company_id']) && !empty($document['company_id'])) {
@@ -269,9 +267,10 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
                     // Store full client details in a hidden field
                     echo "<input type='hidden' name='full_client_details' id='full_client_details' value='" . htmlspecialchars($clientDetails) . "'>";
                     ?>
-                    <input type="text" class="form-control" placeholder="Start typing client name..." name="to_details" id="client_search" autocomplete="off" required value="<?= htmlspecialchars($clientName) ?>">
+                    <input type="text" class="form-control" placeholder="Start typing client name..." name="client_name" id="client_search" autocomplete="off" required value="<?= htmlspecialchars($clientName) ?>">
+                    <input type="hidden" name="to_details" id="to_details" value="<?= htmlspecialchars($clientDetails) ?>">
                     <div id="client_dropdown" class="position-absolute w-100 shadow-sm" style="display: none; z-index: 1000; max-height: 200px; overflow-y: auto; background: white; border-radius: 5px;"></div>
-                    <small class="text-muted mt-1 d-block">.</small>
+                    <small class="text-muted mt-1 d-block">Select a client from the dropdown</small>
                   </div>
                 </div>
               </div>
@@ -584,7 +583,7 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
                   <td style="width: 65%;">
                     <div class="input-group" style="width: 100%;">
                       <input type="number" class="form-control text-end totals-field" step="0.01" id="discount_rate" name="discount_rate" value="<?= $discountRate ?>" style="width: 70%;">
-                      <span class="input-group-text discount-type" id="discount-type-toggle" style="cursor: pointer; border-top-right-radius: 5px; border-bottom-right-radius: 5px; width: 30%;"><?= $discountType === 'fixed' ? 'KES' : '%' ?></span>
+                      <span class="input-group-text discount-type" id="discount-type-toggle" style="cursor: pointer; border-top-right-radius: 5px; border-bottom-right-radius: 5px; width: 30%; background-color: #f8f9fa;"><?= $discountType === 'fixed' ? 'KES' : '%' ?></span>
                       <input type="hidden" id="discount_type" name="discount_type" value="<?= $discountType ?>">
                       <input type="hidden" id="discount_type_select" name="discount_type_select" value="<?= $discountType ?>">
                     </div>
@@ -595,21 +594,41 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
               $showTaxRow = $isEditMode && isset($document['tax_amount']) && $document['tax_amount'] > 0;
               ?>
               <tr id="tax-row" style="<?= $showTaxRow ? '' : 'display: none;' ?>">
-                <td style="width: 35%;">Tax Rate:</td>
-                  <td style="width: 65%;">
-                    <div class="input-group" style="width: 100%;">
-                      <?php
-                        // Determine tax type
-                        $taxType = 'percentage';
-                        if ($isEditMode && isset($document['tax_type']) && $document['tax_type'] === 'fixed') {
-                          $taxType = 'fixed';
-                        }
-                      ?>
-                      <input type="number" class="form-control text-end totals-field" step="0.01" id="tax_rate" name="tax_rate" value="<?= $isEditMode && isset($document['tax_amount']) && ($document['subtotal'] - $document['discount_amount']) > 0 ? ($document['tax_amount'] / ($document['subtotal'] - $document['discount_amount']) * 100) : '16' ?>" style="width: 70%;">
-                      <span class="input-group-text tax-type mt-2" id="tax-type-toggle" style="cursor: pointer; border-top-right-radius: 5px; border-bottom-right-radius: 5px; width: 30%;"><?= $taxType === 'fixed' ? 'KES' : '%' ?></span>
-                      <input type="hidden" id="tax_type" name="tax_type" value="<?= $taxType ?>">
-                    </div>
-                  </td>
+                <td style="width: 35%;">Tax:</td>
+                <td style="width: 65%;">
+                  <div class="input-group" style="width: 100%;">
+                    <?php
+                      // Determine tax type
+                      $taxType = 'percentage';
+                      if ($isEditMode && isset($document['tax_type']) && $document['tax_type'] === 'fixed') {
+                        $taxType = 'fixed';
+                      }
+                      
+                      // Calculate tax rate for percentage display
+                      $taxRateValue = '16';
+                      if ($isEditMode && isset($document['tax_amount']) && ($document['subtotal'] - $document['discount_amount']) > 0) {
+                        $taxRateValue = ($document['tax_amount'] / ($document['subtotal'] - $document['discount_amount']) * 100);
+                      }
+                      
+                      // Get tax amount for fixed display
+                      $taxAmountValue = '0.00';
+                      if ($isEditMode && isset($document['tax_amount'])) {
+                        $taxAmountValue = $document['tax_amount'];
+                      }
+                    ?>
+                    <!-- Tax Rate Input (for percentage) -->
+                    <input type="number" class="form-control text-end totals-field" step="0.01" id="tax_rate" name="tax_rate" 
+                           value="<?= $taxRateValue ?>" style="width: 70%;<?= $taxType === 'fixed' ? ' display: none;' : '' ?>">
+                    
+                    <!-- Tax Amount Input (for fixed) -->
+                    <input type="number" class="form-control text-end totals-field" step="0.01" id="tax_amount_input" name="tax_amount_input" 
+                           value="<?= $taxAmountValue ?>" style="width: 70%;<?= $taxType === 'percentage' ? ' display: none;' : '' ?>">
+                    
+                    <span class="input-group-text tax-type" id="tax-type-toggle" style="cursor: pointer; border-top-right-radius: 5px; border-bottom-right-radius: 5px; width: 30%; background-color: #f8f9fa;"><?= $taxType === 'fixed' ? 'KES' : '%' ?></span>
+                    <input type="hidden" id="tax_type" name="tax_type" value="<?= $taxType ?>">
+                    <input type="hidden" id="tax_amount_value" name="tax_amount_value" value="<?= $taxAmountValue ?>">
+                  </div>
+                </td>
               </tr>
               <?php
               // Get shipping amount from the database when editing, or default to 0
@@ -654,7 +673,7 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
               ?>
               <tr id="shipping-row" style="<?= $showShippingRow ? '' : 'display: none;' ?>">
                 <td style="width: 35%;">Shipping:</td>
-                <td style="width: 65%;"><input type="text" class="form-control text-end totals-field mt-2" id="shipping_amount" name="shipping_amount" value="<?= $formattedShippingAmount ?>" style="width: 100%;"></td>
+                <td style="width: 65%;"><input type="text" class="form-control text-end totals-field" id="shipping_amount" name="shipping_amount" value="<?= $formattedShippingAmount ?>" style="width: 100%;"></td>
               </tr>
               <tr>
                 <td colspan="2">
@@ -689,6 +708,14 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
     <input type="hidden" id="document_type_id" name="document_type_id" value="1"> <!-- Quotation type -->
     <input type="hidden" id="status" name="status" value="<?= $isEditMode ? $document['status'] : 'draft' ?>">
     <input type="hidden" id="title" name="title" value="<?= $isEditMode && isset($document['title']) ? htmlspecialchars($document['title']) : 'Quotation' ?>">
+    
+    <!-- Hidden fields for calculated values -->
+    <input type="hidden" id="subtotal_value" name="subtotal_value" value="<?= $isEditMode && isset($document['subtotal']) ? $document['subtotal'] : '0.00' ?>">
+    <input type="hidden" id="discount_amount_value" name="discount_amount_value" value="<?= $isEditMode && isset($document['discount_amount']) ? $document['discount_amount'] : '0.00' ?>">
+    <input type="hidden" id="tax_amount_value" name="tax_amount_value" value="<?= $isEditMode && isset($document['tax_amount']) ? $document['tax_amount'] : '0.00' ?>">
+    <input type="hidden" id="shipping_amount_value" name="shipping_amount_value" value="<?= $isEditMode && isset($document['shipping_amount']) ? $document['shipping_amount'] : '0.00' ?>">
+    <input type="hidden" id="total_value" name="total_value" value="<?= $isEditMode && isset($document['total_amount']) ? $document['total_amount'] : '0.00' ?>">
+    <input type="hidden" id="discount_row_visible" name="discount_row_visible" value="<?= $showDiscountRow ? 'true' : 'false' ?>">
   
     <!-- Submit Buttons -->
     <div class="d-flex justify-content-end mt-4 mb-3 gap-2">
@@ -708,31 +735,7 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
 </div>
 
 <script>
-  // Function to update header widths based on input fields
-  function updateHeaderWidths() {
-    const lineItems = document.querySelectorAll('.line-item');
-    if (!lineItems || lineItems.length === 0) return;
-    
-    const firstItem = lineItems[0];
-    
-    // Get column elements from the first line item
-    const itemCol = firstItem.querySelector('.col-md-5');
-    const qtyCol = firstItem.querySelector('.item-quantity').closest('.col-md-2');
-    const rateCol = firstItem.querySelector('.item-price').closest('.col-md-2');
-    const amountCol = firstItem.querySelector('.item-total').closest('.col-md-2');
-    const actionCol = firstItem.querySelector('.remove-line-item').closest('.col-md-1');
-    
-    // Get header columns
-    const itemHeader = document.querySelector('[name="item_header"]').closest('.col-md-5');
-    const qtyHeader = document.querySelector('[name="quantity_header"]').closest('.col-md-2');
-    const rateHeader = document.querySelector('.item-rate-header');
-    const amountHeader = document.querySelector('.item-amount-header');
-    const actionHeader = document.querySelector('.row.mb-3.pb-2.bg-dark-navy').lastElementChild;
-    
-    // No need to adjust widths as we're using Bootstrap grid system with consistent column classes
-  }
-  
-  // Logo preview function
+  // Global logo preview function (must be outside DOMContentLoaded to be accessible from HTML)
   function previewLogo(event) {
     const file = event.target.files[0];
     if (file) {
@@ -760,9 +763,51 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
       reader.readAsDataURL(file);
     }
   }
+
+  // Function to update header widths based on input fields
+  function updateHeaderWidths() {
+    const lineItems = document.querySelectorAll('.line-item');
+    if (!lineItems || lineItems.length === 0) return;
+    
+    const firstItem = lineItems[0];
+    
+    // Get column elements from the first line item
+    const itemCol = firstItem.querySelector('.col-md-5');
+    const qtyCol = firstItem.querySelector('.item-quantity')?.closest('.col-md-2');
+    const rateCol = firstItem.querySelector('.item-price')?.closest('.col-md-2');
+    const amountCol = firstItem.querySelector('.item-total')?.closest('.col-md-2');
+    const actionCol = firstItem.querySelector('.remove-line-item')?.closest('.col-md-1');
+    
+    // Get header columns
+    const itemHeader = document.querySelector('[name="item_header"]')?.closest('.col-md-5');
+    const qtyHeader = document.querySelector('[name="quantity_header"]')?.closest('.col-md-2');
+    const rateHeader = document.querySelector('.item-rate-header');
+    const amountHeader = document.querySelector('.item-amount-header');
+    const actionHeader = document.querySelector('.row.mb-3.pb-2.bg-dark-navy')?.lastElementChild;
+  }
   
+  // Wait for DOM to be fully loaded before initializing
   document.addEventListener('DOMContentLoaded', function() {
-    // Initialize the form
+    // Define all UI elements at the beginning
+    // Totals section elements
+    const taxRow = document.getElementById('tax-row');
+    const discountRow = document.getElementById('discount-row');
+    const shippingRow = document.getElementById('shipping-row');
+    const taxRateInput = document.getElementById('tax_rate');
+    const taxTypeInput = document.getElementById('tax_type');
+    const discountRateInput = document.getElementById('discount_rate');
+    const discountTypeInput = document.getElementById('discount_type');
+    const shippingInput = document.getElementById('shipping_amount');
+    const subtotalInput = document.getElementById('subtotal');
+    const totalInput = document.getElementById('total_amount');
+    
+    // Button elements
+    const addTaxBtn = document.getElementById('add-tax');
+    const addDiscountBtn = document.getElementById('add-discount');
+    const addShippingBtn = document.getElementById('add-shipping');
+    const taxTypeToggle = document.getElementById('tax-type-toggle');
+    const discountTypeToggle = document.getElementById('discount-type-toggle');
+    
     // Initialize header widths after a short delay to ensure all elements are rendered
     setTimeout(updateHeaderWidths, 100);
     // Client search autocomplete functionality
@@ -833,6 +878,12 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
               const selectedClient = clientMap[clientName];
               if (selectedClient && clientSelect) {
                 clientSelect.value = selectedClient.id;
+                
+                // Update the to_details hidden field with client name
+                const toDetailsField = document.getElementById('to_details');
+                if (toDetailsField) {
+                  toDetailsField.value = clientName;
+                }
               }
             });
             
@@ -931,29 +982,42 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
     }
     
     // Line Items
-    const itemsContainer = document.getElementById('items-container');
-    const addLineItemBtn = document.getElementById('add-line-item');
-    const lineItemTemplate = document.getElementById('line-item-template');
-    const emptyLineItem = document.getElementById('empty-line-item');
-    const form = document.querySelector('form');
-    
-    // Add line item
-    addLineItemBtn.addEventListener('click', function() {
-      // Hide empty line item message
-      if (emptyLineItem) {
-        emptyLineItem.style.display = 'none';
+    // Defer binding until DOM is fully ready
+    document.addEventListener('DOMContentLoaded', function() {
+      const itemsContainer = document.getElementById('items-container');
+      const addLineItemBtn = document.getElementById('add-line-item');
+      const lineItemTemplate = document.getElementById('line-item-template');
+      const emptyLineItem = document.getElementById('empty-line-item');
+      const form = document.querySelector('form');
+
+      if (!addLineItemBtn || !itemsContainer || !lineItemTemplate) {
+        console.warn('Quotation edit JS: required elements not found.');
+        return;
       }
-      
-      // Clone template
-      const newRow = document.importNode(lineItemTemplate.content, true);
-      itemsContainer.appendChild(newRow);
-      
-      // Add event listeners to new row
-      const lastRow = itemsContainer.lastElementChild;
-      addLineItemListeners(lastRow);
-      
-      // Update totals
-      updateTotals();
+
+      // Add line item
+      addLineItemBtn.addEventListener('click', function() {
+        // Hide empty line item message
+        if (emptyLineItem) {
+          emptyLineItem.style.display = 'none';
+        }
+        
+        // Clone template
+        const newRow = document.importNode(lineItemTemplate.content, true);
+        itemsContainer.appendChild(newRow);
+        
+        // Add event listeners to new row
+        const lastRow = itemsContainer.lastElementChild;
+        addLineItemListeners(lastRow);
+        
+        // Update totals
+        updateTotals();
+      });
+
+      // Initial totals calculation when page loads
+      if (typeof updateTotals === 'function') {
+        updateTotals();
+      }
     });
     
     // Function to adjust input width based on content
@@ -1138,6 +1202,12 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
         const shippingInput = document.getElementById('shipping_amount');
         const totalInput = document.getElementById('total_amount');
         
+        // These variables are now defined at the top of the document ready function
+        // Table rows used for visibility checks
+        const taxRow = document.getElementById('tax-row');
+        const discountRow = document.getElementById('discount-row');
+        const shippingRow = document.getElementById('shipping-row');
+        
         // Check if we're in edit mode with existing values
         const isEditMode = <?= $isEditMode ? 'true' : 'false' ?>;
         const originalTotal = <?= $isEditMode && isset($document['total_amount']) ? floatval($document['total_amount']) : '0' ?>;
@@ -1194,20 +1264,28 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
         updateOrCreateHiddenField('subtotal_value', subtotalValue.toFixed(2), form);
         
         // Get tax rate/amount and discount
-        // Ensure we're getting the correct tax rate (16% for VAT)
-        const taxValue = parseFloat(taxRateInput.value) || 16; // Default to 16% if not specified
-        const taxType = taxTypeInput.value;
+        // We'll get the actual tax value later when we need it
+        const taxType = taxTypeInput.value || 'percentage'; // Default to percentage if not specified
       
-      console.log(`Tax rate: ${taxValue}%, type: ${taxType}`);
+      // Get tax value for logging
+      let taxValue = 0;
+      if (taxRateInput) {
+        if (taxType === 'fixed' && taxRateInput.dataset.rawValue) {
+          taxValue = parseFloat(taxRateInput.dataset.rawValue) || 0;
+        } else {
+          taxValue = parseFloat(taxRateInput.value.replace(/[^0-9.]/g, '')) || 0;
+        }
+      }
+      console.log(`Tax rate: ${taxValue}, type: ${taxType}`);
       
       // Only apply discount if the discount row is visible
-      const discountRow = document.getElementById('discount-row');
       let discount = 0;
       if (discountRow && discountRow.style.display !== 'none') {
-        discount = parseFloat(discountInput.value) || 0;
-        // If the discount is set to 2% but not showing in calculations, force it
-        if (discount === 0 && isEditMode && originalDiscount > 0) {
-          discount = 2; // Default to 2% if we had a discount before
+        // Use the raw value from data attribute if it's a fixed amount, otherwise parse the input value
+        if (discountTypeInput.value === 'fixed' && discountInput.dataset.rawValue) {
+          discount = parseFloat(discountInput.dataset.rawValue) || 0;
+        } else {
+          discount = parseFloat(discountInput.value.replace(/[^0-9.]/g, '')) || 0;
         }
       }
       const discountType = discountTypeInput.value || 'percentage';
@@ -1215,7 +1293,6 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
       console.log(`Discount: ${discount}%, type: ${discountType}`);
       
       // Only apply shipping if the shipping row is visible
-      const shippingRow = document.getElementById('shipping-row');
       let shipping = 0;
       
       if (shippingRow && shippingRow.style.display !== 'none') {
@@ -1273,14 +1350,16 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
           discountAmount = subtotal * (discount / 100);
           console.log(`Calculating discount as percentage: ${discount}% of ${subtotal} = ${discountAmount}`);
         } else {
-          // If editing an existing document with a fixed discount amount, preserve it
-          if (isEditMode && originalDiscount > 0 && discountType === 'amount') {
-            discountAmount = originalDiscount;
-            console.log(`Using original fixed discount amount: ${discountAmount}`);
-          } else {
-            discountAmount = discount;
-            console.log(`Using fixed discount amount: ${discountAmount}`);
-          }
+          // For fixed discount, use the value directly
+          discountAmount = discount;
+          console.log(`Using fixed discount amount: ${discountAmount}`);
+        }
+        
+        // Store the raw value for calculations, but don't format the input field
+        // This prevents parsing errors with commas in numeric fields
+        if (discountType === 'fixed') {
+          // Store the raw value in a data attribute for calculations
+          discountRateInput.dataset.rawValue = parseFloat(discountRateInput.value) || 0;
         }
       }
       
@@ -1288,34 +1367,76 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
       updateOrCreateHiddenField('discount_amount_value', discountAmount.toFixed(2), form);
       
       // Only apply tax if the tax row is visible
-      const taxRow = document.getElementById('tax-row');
       let taxAmount = 0;
       if (taxRow && taxRow.style.display !== 'none') {
+        // Get tax value - use raw value from data attribute if it's fixed, otherwise parse input
+        let taxValue = 0;
+        if (taxType === 'fixed' && taxRateInput.dataset.rawValue) {
+          taxValue = parseFloat(taxRateInput.dataset.rawValue) || 0;
+        } else {
+          taxValue = parseFloat(taxRateInput.value.replace(/[^0-9.]/g, '')) || 0;
+        }
+        
         if (taxType === 'percentage') {
           // Apply discount before calculating tax, but don't tax shipping
           const taxableAmount = subtotal - discountAmount;
           taxAmount = taxableAmount * (taxValue / 100);
           console.log(`Calculating tax as percentage: ${taxValue}% of ${taxableAmount} = ${taxAmount}`);
         } else {
-          // If editing an existing document with a fixed tax amount, preserve it
-          if (isEditMode && originalTax > 0 && taxType === 'amount') {
-            taxAmount = originalTax;
-            console.log(`Using original fixed tax amount: ${taxAmount}`);
-          } else {
-            taxAmount = taxValue;
-            console.log(`Using fixed tax amount: ${taxAmount}`);
-          }
+          // For fixed tax, use the value directly
+          taxAmount = taxValue;
+          console.log(`Using fixed tax amount: ${taxAmount}`);
+        }
+        
+        // Store the raw value for calculations, but don't format the input field
+        // This prevents parsing errors with commas in numeric fields
+        if (taxType === 'fixed') {
+          // Store the raw value in a data attribute for calculations
+          taxRateInput.dataset.rawValue = parseFloat(taxRateInput.value) || 0;
         }
       }
       
-      // Store tax amount in hidden field
+      // Update tax amount display
+      if (taxAmountDisplay) {
+        taxAmountDisplay.value = formatCurrency(taxAmount);
+      }
+      
+      // Update visible tax amount field
+      const taxAmountField = document.getElementById('tax_amount');
+      if (taxAmountField) {
+        taxAmountField.value = formatCurrency(taxAmount);
+      }
+      
+      // Update hidden tax amount field for form submission
       updateOrCreateHiddenField('tax_amount_value', taxAmount.toFixed(2), form);
+      
+      // Show tax amount row if tax is applied
+      const taxAmountRow = document.getElementById('tax-amount-row');
+      if (taxAmountRow) {
+        taxAmountRow.style.display = taxAmount > 0 ? '' : 'none';
+      }
       
       // Store shipping amount in hidden field
       updateOrCreateHiddenField('shipping_amount_value', shipping.toFixed(2), form);
       
       // Calculate total: subtotal - discount + tax + shipping
       const total = subtotal - discountAmount + taxAmount + shipping;
+      console.log('Final calculation:', {
+        subtotal: subtotal,
+        discountType: discountType,
+        discountValue: discount,
+        discountAmount: discountAmount,
+        taxType: taxType,
+        taxValue: taxValue,
+        taxAmount: taxAmount,
+        shipping: shipping,
+        total: total
+      });
+      
+      // Store the raw shipping value for calculations
+      if (shipping > 0 && shippingInput) {
+        shippingInput.dataset.rawValue = shipping.toFixed(2);
+      }
       
       // Format total with thousands separator
       totalInput.value = total.toLocaleString('en-US', {
@@ -1351,21 +1472,7 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
     }
     
     // Add event listeners for tax, discount, and amount paid
-    const taxRow = document.getElementById('tax-row');
-    const discountRow = document.getElementById('discount-row');
-    const shippingRow = document.getElementById('shipping-row');
-    
-    const addTaxBtn = document.getElementById('add-tax');
-    const addDiscountBtn = document.getElementById('add-discount');
-    const addShippingBtn = document.getElementById('add-shipping');
-    
-    const taxRateInput = document.getElementById('tax_rate');
-    const discountRateInput = document.getElementById('discount_rate');
-    const shippingInput = document.getElementById('shipping_amount');
-    const taxTypeToggle = document.getElementById('tax-type-toggle');
-    const taxTypeInput = document.getElementById('tax_type');
-    const discountTypeToggle = document.getElementById('discount-type-toggle');
-    const discountTypeInput = document.getElementById('discount_type');
+    // These variables are already defined at the top of the function
     
     // Add event listeners for shipping amount
     if (shippingInput) {
@@ -1380,21 +1487,25 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
       }
       
       shippingInput.addEventListener('input', function() {
-        // When user types, store the raw numeric value
-        const rawValue = this.value.replace(/[^0-9.]/g, '');
-        const numericValue = parseFloat(rawValue);
-        
-        if (!isNaN(numericValue)) {
-          // Format with thousands separator for display
-          const formattedValue = numericValue.toLocaleString('en-US', {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2
-          });
-          this.value = formattedValue;
+        try {
+          // When user types, store the raw numeric value
+          const rawValue = this.value.replace(/[^0-9.]/g, '');
+          const numericValue = parseFloat(rawValue);
+          
+          if (!isNaN(numericValue)) {
+            // Format with thousands separator for display
+            const formattedValue = numericValue.toLocaleString('en-US', {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2
+            });
+            this.value = formattedValue;
+          }
+          
+          // Update totals after formatting
+          updateTotals();
+        } catch (error) {
+          console.error('Error in shipping input handler:', error);
         }
-        
-        // Update totals after formatting
-        updateTotals();
       });
     }
     
@@ -1441,6 +1552,19 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
         const discountValue = parseFloat(document.getElementById('discount_amount_value')?.value || 0);
         const taxableAmount = subtotalValue - discountValue;
         
+        // Get references to both input fields
+        const taxRateField = document.getElementById('tax_rate');
+        const taxAmountField = document.getElementById('tax_amount_input');
+        
+        // Toggle visibility of fields based on type
+        if (newType === 'percentage') {
+          taxRateField.style.display = '';
+          taxAmountField.style.display = 'none';
+        } else {
+          taxRateField.style.display = 'none';
+          taxAmountField.style.display = '';
+        }
+        
         // Convert the value based on the new type
         if (newType === 'fixed' && currentType === 'percentage') {
           // Convert from percentage to fixed amount
@@ -1461,6 +1585,12 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
         
         // Update the hidden input
         taxTypeInput.value = newType;
+        
+        // Also update the hidden select value for compatibility
+        const taxTypeSelectInput = document.getElementById('tax_type_select');
+        if (taxTypeSelectInput) {
+          taxTypeSelectInput.value = newType;
+        }
         
         // Update totals
         updateTotals();
@@ -1502,11 +1632,17 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
         // Update the hidden input
         discountTypeInput.value = newType;
         
+        // Also update the hidden select value for compatibility
+        const discountTypeSelectInput = document.getElementById('discount_type_select');
+        if (discountTypeSelectInput) {
+          discountTypeSelectInput.value = newType;
+        }
+        
         // Update totals
         updateTotals();
       });
-    // No additional code needed here
     }
+    
     
     // Toggle visibility of tax, discount, and shipping rows
     if (addTaxBtn) {
@@ -1670,17 +1806,11 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
     }
     
     // Apply consistent padding and auto-resize to totals section fields
-    const totalsFields = [
-      document.getElementById('subtotal'),
-      document.getElementById('tax_rate'),
-      document.getElementById('discount_rate'),
-      document.getElementById('shipping_amount'),
-      document.getElementById('total_amount'),
-      document.getElementById('amount_paid'),
-      document.getElementById('balance_due')
-    ];
+    const fieldIds = ['subtotal', 'tax_rate', 'discount_rate', 'shipping_amount', 'total_amount', 'amount_paid', 'balance_due', 'tax_amount'];
     
-    totalsFields.forEach(field => {
+    // Process each field if it exists
+    fieldIds.forEach(id => {
+      const field = document.getElementById(id);
       if (field) {
         // Initial adjustment
         adjustInputWidth(field);
@@ -1694,12 +1824,11 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
         field.style.paddingLeft = '12px';
         field.style.paddingRight = '12px';
         
-        // For fields with plain numbers without currency prefix, trigger resize when values change
-        if (field.id !== 'tax_rate' && field.id !== 'discount_rate') {
-          // Force resize on value changes from calculations
-          const observer = new MutationObserver(function(mutations) {
-            mutations.forEach(function(mutation) {
-              if (mutation.attributeName === 'value') {
+        // Create a MutationObserver to watch for attribute changes
+        if (typeof MutationObserver !== 'undefined') {
+          const observer = new MutationObserver(mutations => {
+            mutations.forEach(mutation => {
+              if (mutation.type === 'attributes' && mutation.attributeName === 'value') {
                 adjustInputWidth(field);
               }
             });
@@ -1711,7 +1840,7 @@ $isEditMode = isset($isEditMode) && $isEditMode === true;
     });
   });
   
-  // Logo preview function
+  // Logo preview function (global scope)
   function previewLogo(event) {
     const file = event.target.files[0];
     if (file) {

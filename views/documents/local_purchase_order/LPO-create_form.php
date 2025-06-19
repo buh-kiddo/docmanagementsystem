@@ -151,34 +151,34 @@ ob_start();
           <!-- Line Items Header -->
           <div class="row mb-3 pb-2 bg-dark-navy text-white items-header-row" style="background-color: #102C54; border-radius: 5px; padding-top: 10px;">
             <div class="col text-white">
-              <input type="text" class="form-control-plaintext fw-bold text-white" value="Item" name="item_header" style="background-color: transparent;">
+              <span name="item_header">Item Description</span>
             </div>
             <div class="col-auto text-center" style="min-width: 80px; width: 80px;">
-              <input type="text" class="form-control-plaintext fw-bold text-white text-center" value="Qty" name="quantity_header" style="background-color: transparent;">
+              <span name="quantity_header">Qty</span>
             </div>
-            <div class="col-auto text-center item-rate-header" style="min-width: 120px; width: 120px;">
-              <input type="text" class="form-control-plaintext fw-bold text-white text-center" value="Rate" name="unit_cost_header" style="background-color: transparent;">
+            <div class="col-auto text-end" style="min-width: 120px; width: 120px;">
+              <span>Rate</span>
             </div>
-            <div class="col-auto text-center item-amount-header" style="min-width: 120px; width: 120px;">
-              <input type="text" class="form-control-plaintext fw-bold text-white text-center" value="Amount" name="amount_header" style="background-color: transparent;">
+            <div class="col-auto text-end" style="min-width: 120px; width: 120px;">
+              <span>Amount</span>
             </div>
-            <!-- Action column (no header) -->
-            <div class="col-auto" style="width: 40px;"></div>
+            <div class="col-auto" style="width: 28px;"></div>
           </div>
-          
+
           <!-- Line Items Container -->
-          <div id="items-container" class="mb-3">
-            <!-- Items will be added here dynamically -->
+          <div id="items-container">
+            <!-- Empty state message -->
             <div class="text-center py-4 text-muted" id="empty-line-item">
               <i class="fas fa-info-circle me-2"></i>No items added yet. Click the 'Add Line Item' button to add your first item.
             </div>
           </div>
-          
+
           <!-- Add Line Item Button -->
           <div class="text-start mt-3">
             <button type="button" class="btn btn-outline-primary" id="add-line-item">
               <i class="fas fa-plus me-2"></i>Add Line Item
             </button>
+          </div>
           </div>
         </div>
       </div>
@@ -273,20 +273,20 @@ ob_start();
       <!-- Line Item Template -->
       <template id="line-item-template">
         <div class="row line-item mb-2 align-items-center">
-          <div class="col">
-            <textarea class="form-control item-description" name="item_description[]" rows="1" placeholder="Item description" required></textarea>
+          <div class="col flex-grow-1">
+            <textarea class="form-control item-description" name="item_description[]" rows="1" placeholder="Item description" required style="width: 100%;"></textarea>
           </div>
-          <div class="col-auto">
-            <input type="text" class="form-control text-center item-quantity" name="item_quantity[]" value="1" style="width: 60px;" required>
+          <div class="col-auto flex-shrink-0" style="width: 80px;">
+            <input type="text" class="form-control text-center item-quantity" name="item_quantity[]" value="1" required>
           </div>
-          <div class="col-auto">
-            <input type="text" class="form-control text-end item-price" name="item_price[]" value="KES 0.00" style="width: 100px;" required>
+          <div class="col-auto flex-shrink-0" style="width: 120px;">
+            <input type="text" class="form-control text-end item-price" name="item_price[]" value="KES 0.00" required>
           </div>
-          <div class="col-auto">
-            <input type="text" class="form-control text-end item-total" name="item_total[]" value="KES 0.00" style="width: 100px;" readonly>
+          <div class="col-auto flex-shrink-0" style="width: 120px;">
+            <input type="text" class="form-control text-end item-total" name="item_total[]" value="KES 0.00" readonly>
           </div>
-          <div class="col-auto" style="width: 28px;">
-            <button type="button" class="btn btn-link text-danger remove-line-item p-0" style="visibility: hidden;">
+          <div class="col-auto flex-shrink-0" style="width: 28px;">
+            <button type="button" class="btn btn-link text-danger remove-line-item p-0">
               <i class="fas fa-times"></i>
             </button>
           </div>

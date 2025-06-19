@@ -123,16 +123,25 @@
             
             <!-- Ship To section -->
             <?php
-            // Check for shipping address in multiple possible locations
+            // Determine Shipping Address with layered fallbacks
             $shippingAddress = '';
-            
-            // First check ship_to_details in document
+            // Primary: explicit ship_to_details column
             if (!empty($document['ship_to_details'])) {
               $shippingAddress = $document['ship_to_details'];
             }
-            // Then check session for additional data
-            else if (isset($_SESSION['document_additional_data']['ship_to_details']) && !empty($_SESSION['document_additional_data']['ship_to_details'])) {
+            // Secondary: generic ship_to column (legacy)
+            elseif (!empty($document['ship_to'])) {
+              $shippingAddress = $document['ship_to'];
+            }
+            // Tertiary: session temp data (during creation)
+            elseif (isset($_SESSION['document_additional_data']['ship_to_details']) && !empty($_SESSION['document_additional_data']['ship_to_details'])) {
               $shippingAddress = $_SESSION['document_additional_data']['ship_to_details'];
+            }
+            // Quaternary: include address embedded inside description/reference (rare)
+            elseif (!empty($document['description']) && strpos($document['description'], '\n') !== false) {
+              // Attempt to extract last line as address heuristically
+              $lines = array_filter(array_map('trim', explode("\n", $document['description'])));
+              $shippingAddress = end($lines);
             }
             
             if (!empty($shippingAddress)):
@@ -170,13 +179,22 @@
           </div>
 
           <!-- Reference (Optional) -->
-          <?php if (!empty($document['reference'])): ?>
-          <div class="mb-3">
-            <div class="d-flex align-items-center justify-content-end">
-              <span class="text-muted fw-bold me-2" style="min-width: 100px; white-space: nowrap;">Reference: </span>
-              <div class="form-control bg-light py-2"><?= htmlspecialchars($document['reference']) ?></div>
+          <?php
+            $referenceValue = '';
+            if (!empty($document['reference'])) {
+              $referenceValue = $document['reference'];
+            } elseif (!empty($document['description'])) {
+              // Fallback to description for older entries
+              $referenceValue = $document['description'];
+            }
+          ?>
+          <?php if (!empty($referenceValue)): ?>
+            <div class="mb-3">
+              <div class="d-flex align-items-center justify-content-end">
+                <span class="text-muted fw-bold me-2" style="min-width: 100px; white-space: nowrap;">Reference: </span>
+                <div class="form-control bg-light py-2"><?= htmlspecialchars($referenceValue) ?></div>
+              </div>
             </div>
-          </div>
           <?php endif; ?>
         </div>
       </div>
@@ -353,11 +371,31 @@
           <div class="mb-3">
             <div class="d-flex flex-column">
               <span class="text-muted fw-bold mb-3 text-center">Authorized Signature:</span>
-              <?php if (!empty($document['signature_image'])): ?>
-                <div class="text-center">
-                  <img src="/Document_Management_System/uploads/signatures/<?= htmlspecialchars($document['signature_image']) ?>" alt="Authorized Signature" class="img-fluid" style="max-height: 60px;">
-                </div>
+              <div class="text-center">
+              <?php
+                // Determine signature file
+                $signatureFile = '';
+                if (!empty($document['signature_image'])) {
+                  $signatureFile = $document['signature_image'];
+                } elseif (!empty($document['signature'])) { // fallback legacy column
+                  $signatureFile = $document['signature'];
+                }
+                // Normalize path: store only filename in DB, so prepend base path here
+                if (!empty($signatureFile)) {
+                  $signaturePath = (strpos($signatureFile, '/Document_Management_System') === 0)
+                    ? $signatureFile
+                    : '/Document_Management_System/uploads/signatures/' . $signatureFile;
+                }
+                ?>
+                <?php if (!empty($signatureFile) && file_exists($_SERVER['DOCUMENT_ROOT'] . $signaturePath)): ?>
+                  <img src="<?= htmlspecialchars($signaturePath) ?>" alt="Authorized Signature" class="img-fluid" style="max-height: 80px;">
+                <?php else: ?>
+                  <div class="signature-line mb-2" style="border-bottom:1px solid #ccc; height:40px;"></div>
+                <?php endif; ?>
+              <?php if (!empty($document['authorized_signature'])): ?>
+                <div class="mt-1 fw-bold"><?= htmlspecialchars($document['authorized_signature']) ?></div>
               <?php endif; ?>
+            </div>
             </div>
           </div>
         </div>
